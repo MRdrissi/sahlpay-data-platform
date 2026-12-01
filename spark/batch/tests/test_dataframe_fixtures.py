@@ -12,11 +12,11 @@ from dataframe_loader import (
     TRANSACTION_SCHEMA,
     MERCHANT_SCHEMA,
     TIMEZONE,
-    TIMESTAMP_FORMAT,
+    load_transactions,
 )
 
 
-FIXTURES = Path(__file__).resolve().parent / "fixtures"
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "dataframes"
 
 
 class TestDataFrameFixtures(unittest.TestCase):
@@ -33,12 +33,9 @@ class TestDataFrameFixtures(unittest.TestCase):
         cls.addClassCleanup(cls.spark.stop)
         cls.spark.sparkContext.setLogLevel("ERROR")
 
-        cls.transactions = (
-            cls.spark.read
-            .schema(TRANSACTION_SCHEMA)
-            .option("timestampFormat", TIMESTAMP_FORMAT)
-            .option("mode", "FAILFAST")
-            .json(str(FIXTURES / "transactions.jsonl"))
+        cls.transactions = load_transactions(
+            cls.spark,
+            str(FIXTURES / "transactions.jsonl"),
         )
 
         cls.merchants = (
@@ -49,12 +46,9 @@ class TestDataFrameFixtures(unittest.TestCase):
             .json(str(FIXTURES / "merchants.json"))
         )
 
-        cls.invalid_transactions = (
-            cls.spark.read
-            .schema(TRANSACTION_SCHEMA)
-            .option("timestampFormat", TIMESTAMP_FORMAT)
-            .option("mode", "FAILFAST")
-            .json(str(FIXTURES / "invalid_transactions.jsonl"))
+        cls.invalid_transactions = load_transactions(
+            cls.spark,
+            str(FIXTURES / "invalid_transactions.jsonl"),
         )
 
         cls.events = cls.transactions.collect()
@@ -179,6 +173,32 @@ class TestDataFrameFixtures(unittest.TestCase):
         self.assertEqual(
             events["TX-0000000013"].status,
             "UNKNOWN",
+        )
+
+    def test_timestamp_and_decimal(self):
+        self.assertEqual(
+            self.spark.conf.get("spark.sql.session.timeZone"),
+            "UTC",
+        )
+
+        event = (
+            self.transactions
+            .filter("tx_id = 'TX-0000000001' AND status = 'COMPLETED'")
+            .selectExpr(
+                "amount_mad",
+                "date_format(event_time, 'yyyy-MM-dd HH:mm:ss') AS event_time_utc",
+            )
+            .first()
+        )
+
+        self.assertEqual(
+            event.amount_mad,
+            Decimal("49.99"),
+        )
+
+        self.assertEqual(
+            event.event_time_utc,
+            "2026-11-07 08:00:01",
         )
 
 

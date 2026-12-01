@@ -10,6 +10,7 @@ Loaders preserve raw records without filtering or deduplication.
 Event timestamps are interpreted using UTC.
 """
 
+from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql.types import (
     StructType,
     StructField,
@@ -49,3 +50,25 @@ MERCHANT_SCHEMA = StructType([
     StructField("latitude", DoubleType(), True),
     StructField("longitude", DoubleType(), True),
 ])
+
+
+def load_transactions(
+        spark: SparkSession,
+        path: str = BRONZE_PATH,
+) -> DataFrame:
+    """Load raw JSONL transactions using the shared schema.
+
+    Preserve duplicates and business-invalid records.
+    Reject malformed JSON records during reading.
+    """
+    spark.conf.set("spark.sql.session.timeZone", TIMEZONE)
+
+    return (
+        spark.read
+        .schema(TRANSACTION_SCHEMA)
+        .option("multiLine", False)
+        .option("timestampFormat", TIMESTAMP_FORMAT)
+        .option("timeZone", TIMEZONE)
+        .option("mode", "FAILFAST")
+        .json(path)
+    )
