@@ -1,0 +1,186 @@
+"""Validate the shared deterministic DataFrame fixtures."""
+
+import unittest
+
+from collections import Counter
+from decimal import Decimal
+from pathlib import Path
+
+from pyspark.sql import SparkSession
+
+from dataframe_loader import (
+    TRANSACTION_SCHEMA,
+    MERCHANT_SCHEMA,
+    TIMEZONE,
+    TIMESTAMP_FORMAT,
+)
+
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+class TestDataFrameFixtures(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spark = (
+            SparkSession.builder
+            .appName("SahlPay-DataFrame-Fixtures")
+            .config("spark.sql.session.timeZone", TIMEZONE)
+            .getOrCreate()
+        )
+
+        cls.addClassCleanup(cls.spark.stop)
+        cls.spark.sparkContext.setLogLevel("ERROR")
+
+        cls.transactions = (
+            cls.spark.read
+            .schema(TRANSACTION_SCHEMA)
+            .option("timestampFormat", TIMESTAMP_FORMAT)
+            .option("mode", "FAILFAST")
+            .json(str(FIXTURES / "transactions.jsonl"))
+        )
+
+        cls.merchants = (
+            cls.spark.read
+            .schema(MERCHANT_SCHEMA)
+            .option("multiLine", True)
+            .option("mode", "FAILFAST")
+            .json(str(FIXTURES / "merchants.json"))
+        )
+
+        cls.invalid_transactions = (
+            cls.spark.read
+            .schema(TRANSACTION_SCHEMA)
+            .option("timestampFormat", TIMESTAMP_FORMAT)
+            .option("mode", "FAILFAST")
+            .json(str(FIXTURES / "invalid_transactions.jsonl"))
+        )
+
+        cls.events = cls.transactions.collect()
+        cls.references = cls.merchants.collect()
+        cls.invalid_events = cls.invalid_transactions.collect()
+
+    def test_schemas_and_counts(self):
+        self.assertEqual(
+            self.transactions.schema, TRANSACTION_SCHEMA
+        )
+        self.assertEqual(
+            self.merchants.schema, MERCHANT_SCHEMA
+        )
+
+        self.assertEqual(len(self.events), 12)
+        self.assertEqual(len(self.references), 4)
+        self.assertEqual(len(self.invalid_events), 3)
+
+        for row in self.events + self.references:
+            self.assertTrue(all(value is not None for value in row))
+
+    def test_transaction_types_and_statuses(self):
+        self.assertEqual(
+            Counter(row.type for row in self.events),
+            {"P2M": 11, "P2P": 1},
+        )
+
+        self.assertEqual(
+            Counter(row.status for row in self.events),
+            {
+                "COMPLETED": 8,
+                "REJECTED": 1,
+                "AUTHORIZED": 1,
+                "INITIATED": 1,
+                "REVERSED": 1,
+            },
+        )
+
+    def test_duplicates_and_distinct_statuses(self):
+        ids = {row.tx_id for row in self.events}
+
+        pairs = Counter(
+            (row.tx_id, row.status) for row in self.events
+        )
+
+        self.assertEqual(len(ids), 10)
+        self.assertEqual(len(pairs), 11)
+
+        self.assertEqual(
+            pairs[("TX-0000000001", "COMPLETED")], 2
+        )
+        self.assertEqual(
+            pairs[("TX-0000000001", "REJECTED")], 1
+        )
+
+    def test_amount_boundaries(self):
+        amounts = {row.amount_mad for row in self.events}
+
+        boundaries = {
+            Decimal("49.99"),
+            Decimal("50.00"),
+            Decimal("50.01"),
+            Decimal("1999.99"),
+            Decimal("2000.00"),
+            Decimal("2000.01"),
+        }
+
+        self.assertTrue(boundaries.issubset(amounts))
+
+    def test_merchant_references(self):
+        merchant_ids = {
+            row.merchant_id for row in self.references
+        }
+
+        payee_ids = {
+            row.payee_id
+            for row in self.events
+            if row.type == "P2M"
+        }
+
+        self.assertEqual(len(merchant_ids), 4)
+        self.assertEqual(payee_ids - merchant_ids, {"M-999"})
+        self.assertEqual(merchant_ids - payee_ids, {"M-004"})
+
+    def test_expected_completed_totals(self):
+        totals = Counter()
+        counts = Counter()
+
+        for row in self.events:
+            if row.status == "COMPLETED":
+                totals[row.city] += row.amount_mad
+                counts[row.city] += 1
+
+        self.assertEqual(
+            dict(totals),
+            {
+                "Rabat": Decimal("2250.00"),
+                "Casablanca": Decimal("2050.00"),
+                "Fes": Decimal("1999.99"),
+            },
+        )
+
+        self.assertEqual(
+            dict(counts),
+            {"Rabat": 5, "Casablanca": 2, "Fes": 1},
+        )
+
+    def test_invalid_transactions(self):
+        events = {
+            row.tx_id: row for row in self.invalid_events
+        }
+
+        self.assertIsNone(
+            events["TX-0000000011"].amount_mad
+        )
+
+        self.assertEqual(
+            events["TX-0000000012"].amount_mad,
+            Decimal("0.00"),
+        )
+
+        self.assertEqual(
+            events["TX-0000000013"].status,
+            "UNKNOWN",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
