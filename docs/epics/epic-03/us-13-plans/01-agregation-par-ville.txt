@@ -1,0 +1,20 @@
+== Parsed Logical Plan ==
+'Aggregate ['city], ['city, count(1) AS event_count#43L, sum('amount_mad) AS total_mad#45, round(avg(cast('amount_mad as decimal(24,8))), 2) AS average_mad#47]
++- Relation [tx_id#0,type#1,payer_wallet#2,payee_id#3,device_id#4,city#5,channel#6,status#7,amount_mad#8,event_time#9] json
+
+== Analyzed Logical Plan ==
+city: string, event_count: bigint, total_mad: decimal(28,2), average_mad: decimal(19,2)
+Aggregate [city#5], [city#5, count(1) AS event_count#43L, sum(amount_mad#8) AS total_mad#45, round(avg(cast(amount_mad#8 as decimal(24,8))), 2) AS average_mad#47]
++- Relation [tx_id#0,type#1,payer_wallet#2,payee_id#3,device_id#4,city#5,channel#6,status#7,amount_mad#8,event_time#9] json
+
+== Optimized Logical Plan ==
+Aggregate [city#5], [city#5, count(1) AS event_count#43L, sum(amount_mad#8) AS total_mad#45, round(avg(cast(amount_mad#8 as decimal(24,8))), 2) AS average_mad#47]
++- Project [city#5, amount_mad#8]
+   +- Relation [tx_id#0,type#1,payer_wallet#2,payee_id#3,device_id#4,city#5,channel#6,status#7,amount_mad#8,event_time#9] json
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- HashAggregate(keys=[city#5], functions=[count(1), sum(amount_mad#8), avg(cast(amount_mad#8 as decimal(24,8)))], output=[city#5, event_count#43L, total_mad#45, average_mad#47])
+   +- Exchange hashpartitioning(city#5, 200), ENSURE_REQUIREMENTS, [plan_id=11]
+      +- HashAggregate(keys=[city#5], functions=[partial_count(1), partial_sum(amount_mad#8), partial_avg(cast(amount_mad#8 as decimal(24,8)))], output=[city#5, count#169L, sum#170, isEmpty#171, sum#172, count#173L])
+         +- FileScan json [city#5,amount_mad#8] Batched: false, DataFilters: [], Format: JSON, Location: InMemoryFileIndex(1 paths)[s3a://lake/bronze/history/transactions_history.jsonl], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<city:string,amount_mad:decimal(18,2)>
