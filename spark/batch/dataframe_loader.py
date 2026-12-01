@@ -72,3 +72,21 @@ def load_transactions(
         .option("mode", "FAILFAST")
         .json(path)
     )
+
+
+def load_merchants(
+        spark: SparkSession,
+        path: str = MERCHANTS_PATH,
+) -> DataFrame:
+    """Load the merchant reference using the shared schema.
+
+    Read a multiline JSON array without filtering
+    or deduplicating records.
+    """
+    return (
+        spark.read
+        .schema(MERCHANT_SCHEMA)
+        .option("multiLine", True)
+        .option("mode", "FAILFAST")
+        .json(path)
+    )

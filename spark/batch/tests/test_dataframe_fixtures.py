@@ -13,6 +13,7 @@ from dataframe_loader import (
     MERCHANT_SCHEMA,
     TIMEZONE,
     load_transactions,
+    load_merchants,
 )
 
 
@@ -38,12 +39,9 @@ class TestDataFrameFixtures(unittest.TestCase):
             str(FIXTURES / "transactions.jsonl"),
         )
 
-        cls.merchants = (
-            cls.spark.read
-            .schema(MERCHANT_SCHEMA)
-            .option("multiLine", True)
-            .option("mode", "FAILFAST")
-            .json(str(FIXTURES / "merchants.json"))
+        cls.merchants = load_merchants(
+            cls.spark,
+            str(FIXTURES / "merchants.json"),
         )
 
         cls.invalid_transactions = load_transactions(
@@ -200,6 +198,19 @@ class TestDataFrameFixtures(unittest.TestCase):
             event.event_time_utc,
             "2026-11-07 08:00:01",
         )
+
+    def test_merchant_values(self):
+        merchant = next(
+            row for row in self.references
+            if row.merchant_id == "M-001"
+        )
+
+        self.assertEqual(merchant.name, "Merchant 001")
+        self.assertEqual(merchant.city, "Rabat")
+        self.assertEqual(merchant.category, "epicerie")
+
+        self.assertAlmostEqual(merchant.latitude, 34.02090)
+        self.assertAlmostEqual(merchant.longitude, -6.84160)
 
 
 if __name__ == "__main__":
