@@ -13,7 +13,10 @@ from pyspark.sql.types import (
     StructType,
 )
 
-from spark.batch.us11_amount_band import add_amount_band_udf
+from spark.batch.us11_amount_band import (
+    add_amount_band_udf,
+    add_amount_band_native,
+)
 
 
 class TestAmountBandUDF(unittest.TestCase):
@@ -116,6 +119,63 @@ class TestAmountBandUDF(unittest.TestCase):
         self.assertEqual(row["tx_id"], "TX-007")
         self.assertEqual(row["amount_mad"], Decimal("150.00"))
         self.assertEqual(row["amount_band"], "standard")
+
+    def test_native_boundaries_and_equivalence(self):
+        """Valide les seuils, NULL et l'équivalence avec la UDF."""
+
+        amounts = [
+            Decimal("0.00"),
+            Decimal("49.99"),
+            Decimal("50.00"),
+            Decimal("1000.00"),
+            Decimal("2000.00"),
+            Decimal("2000.01"),
+            None,
+        ]
+
+        schema = StructType([
+            StructField("amount_mad", DecimalType(18, 2), True),
+        ])
+
+        df = self.spark.createDataFrame(
+            [(amount,) for amount in amounts],
+            schema=schema,
+        )
+
+        native_df = add_amount_band_native(df)
+        udf_df = add_amount_band_udf(df)
+
+        native_result = [
+            row["amount_band"]
+            for row in native_df.collect()
+        ]
+
+        udf_result = [
+            row["amount_band"]
+            for row in udf_df.collect()
+        ]
+
+        expected = [
+            "micro",
+            "micro",
+            "standard",
+            "standard",
+            "standard",
+            "eleve",
+            None,
+        ]
+
+        # Validation indépendante des règles métier
+        self.assertEqual(native_result, expected)
+
+        # Équivalence avec ST-11-01
+        self.assertEqual(native_result, udf_result)
+
+        # Conservation des données d'origine
+        self.assertEqual(native_df.count(), len(amounts))
+        self.assertIn("amount_mad", native_df.columns)
+        self.assertIn("amount_band", native_df.columns)
+        self.assertNotIn("amount_band", df.columns)
 
 
 if __name__ == "__main__":
