@@ -1,127 +1,65 @@
-# US-06 — Génération et stockage des transactions Bronze
+# US-06 — Historique Bronze
 
-**EPIC-02 — Spark RDD**
+## Objectif
 
-## 1. Objectif et réalisation
+Préparer 50 000 événements simulés pour les traitements RDD puis DataFrames/SQL, sans nettoyage de Bronze.
 
-Cette US prépare un historique de **50 000 transactions simulées** pour les traitements Spark des US suivantes.
+## Livrables
 
-**Pipeline :**
+- [Producteur et contrat des dix champs](../epic-01/us-02-producer.md), [validateur JSONL](../../../producer/validation/validate_history.py) et [notebook S3A](../../../notebooks/04_us06_bronze_validation.ipynb).
+- Fichiers locaux : `data/transactions_history.jsonl`, `data/merchants.json` (300 commerçants), non versionnés.
+- Objet commun aux US suivantes : **`s3a://lake/bronze/history/transactions_history.jsonl`**.
 
-`producer.py → JSONL → Validation → MinIO Bronze → Spark S3A`
+## Utilisation
 
-- **Génération :** 50 000 événements JSONL, dont 1 000 doublons intentionnels.
-- **Validation :** vérification des 10 champs, des types, des valeurs métier et des dates UTC.
-- **Stockage :** dépôt du fichier brut dans MinIO, sans nettoyage ni suppression des doublons.
-- **Lecture Spark :** vérification de l'accès via S3A et du comptage des 50 000 lignes.
-
-**Chemin Bronze :**
-
-`s3a://lake/bronze/history/transactions_history.jsonl`
-
-## 2. Reproduire la procédure
-
-Toutes les commandes PowerShell s'exécutent depuis la racine du dépôt.
-
-### A. Préparer l'environnement
-
-Créer `.env` depuis `.env.example` et configurer `MINIO_ROOT_USER` et `MINIO_ROOT_PASSWORD`.
+PowerShell à la racine. Préparer `.env` avec [US-01](../epic-01/us-01-infrastructure.md#utilisation), puis installer le producteur selon son [README](../../../producer/README.md#installation).
 
 ```powershell
-# Uniquement si l'environnement virtuel n'existe pas
-py -3.11 -m venv producer/.venv
-
-& .\producer\.venv\Scripts\python.exe -m pip install -r producer/requirements.txt
-
 docker compose up -d --build minio spark-master spark-worker-1 spark-worker-2 jupyter
-```
-
-### B. Générer et valider les données
-
-**Génération reproductible :**
-
-```powershell
 & .\producer\.venv\Scripts\python.exe -m producer `
-  --mode file `
-  --n 50000 `
-  --output "data/transactions_history.jsonl" `
-  --merchants "data/merchants.json" `
-  --seed 42 `
-  --start-time "2026-11-07T08:00:00Z" `
-  --duration-seconds 14400
-```
-
-**Important :** `data/merchants.json` contient le référentiel des 300 commerçants. Le générateur le crée automatiquement avec la graine `42` s'il n'existe pas, puis le réutilise lors des exécutions suivantes.
-
-Depuis un clone neuf, la commande suffit pour générer les deux fichiers. Si un ancien `merchants.json` a été généré avec d'autres paramètres, il faut le sauvegarder puis le supprimer avant de relancer cette commande pour obtenir le jeu de données de référence.
-
-**Validation :**
-
-```powershell
+  --mode file --n 50000 --output data/transactions_history.jsonl `
+  --merchants data/merchants.json --seed 42 `
+  --start-time "2026-11-07T08:00:00Z" --duration-seconds 14400
 & .\producer\.venv\Scripts\python.exe -m producer.validation.validate_history `
-  --input data/transactions_history.jsonl `
-  --expected-count 50000
-
+  --input data/transactions_history.jsonl --expected-count 50000
 & .\producer\.venv\Scripts\python.exe -m unittest -v producer.tests.test_producer
 ```
 
-**Résultat attendu :** `VALIDATION OK`, 50 000 événements, 49 000 identifiants uniques et 1 000 doublons.
-
-### C. Charger le fichier dans MinIO
+Le référentiel absent est créé avec la graine 42, puis réutilisé. Pour retrouver les résultats de référence, sauvegarder et retirer un ancien `merchants.json` généré avec d'autres paramètres avant de relancer la génération. Le fichier JSONL de sortie est remplacé.
 
 ```powershell
 docker compose exec minio sh -c 'mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"'
-
 docker compose exec minio mc mb --ignore-existing local/lake
-
 docker compose cp data/transactions_history.jsonl minio:/tmp/transactions_history.jsonl
-
-docker compose exec minio mc cp `
-  /tmp/transactions_history.jsonl `
-  local/lake/bronze/history/transactions_history.jsonl
-
-docker compose exec minio mc stat `
-  local/lake/bronze/history/transactions_history.jsonl
+docker compose exec minio mc cp /tmp/transactions_history.jsonl local/lake/bronze/history/transactions_history.jsonl
+docker compose exec minio mc stat local/lake/bronze/history/transactions_history.jsonl
 ```
 
-**Résultat attendu :** l'objet `transactions_history.jsonl` est présent dans `lake/bronze/history/`.
+Contrôler l'intégrité du transfert par un aller-retour binaire (ne pas utiliser une redirection texte PowerShell pour le JSONL) :
 
-### D. Vérifier la lecture depuis Spark
-
-Dans JupyterLab (`http://localhost:8888`), ouvrir :
-
-`notebooks/04_us06_bronze_validation.ipynb`
-
-Le notebook initialise une SparkSession distribuée avec les identifiants MinIO fournis par Docker Compose.
-
-**Vérification principale :**
-
-```python
-path = "s3a://lake/bronze/history/transactions_history.jsonl"
-
-df = spark.read.text(path)
-
-assert df.count() == 50000
-
-print("VALIDATION OK : 50000 événements")
+```powershell
+docker compose exec minio mc cp local/lake/bronze/history/transactions_history.jsonl /tmp/us06-roundtrip.jsonl
+$us06Check = Join-Path ([System.IO.Path]::GetTempPath()) ("us06-" + [guid]::NewGuid() + ".jsonl")
+docker compose cp minio:/tmp/us06-roundtrip.jsonl $us06Check
+$sourceHash = (Get-FileHash data/transactions_history.jsonl -Algorithm SHA256).Hash
+$storedHash = (Get-FileHash $us06Check -Algorithm SHA256).Hash
+if ($sourceHash -ne $storedHash) { throw "SHA-256 différent après transfert" }
+Remove-Item -LiteralPath $us06Check
 ```
 
-Arrêter la session après validation avec `spark.stop()`.
+Dans Jupyter (http://localhost:8888), exécuter `04_us06_bronze_validation.ipynb`. Il transmet les identifiants MinIO à Spark, vérifie le texte puis le JSON et termine par `spark.stop()`.
 
-## 3. Utilisation par les US suivantes
+## Validation
 
-- **US-07 — Spark RDD :** lire les transactions brutes depuis `s3a://lake/bronze/history/transactions_history.jsonl`.
-- **US-09 — Spark DataFrames :** lire le même fichier avec `spark.read.json()` et un schéma explicite.
+| Contrôle | Référence |
+|---|---|
+| Validateur Python | `VALIDATION OK` ; 50 000 événements, 49 000 identifiants uniques, 1 000 doublons `(tx_id, status)` |
+| MinIO | Objet présent ; SHA-256 source/objet identiques à vérifier avec les commandes ci-dessus |
+| Spark `read.text` puis `read.json` | 50 000 lignes dans chaque lecture ; dix colonnes JSON |
+| Premier événement | `TX-0000000001`, P2M COMPLETED, M-013, Marrakech, 4 603,13 MAD, `2026-11-07T08:00:00Z` |
 
-Les doublons et événements retardés sont volontairement conservés dans Bronze.
+L'ancienne documentation déclarait le contrôle SHA-256 réalisé sans enregistrer l'empreinte ; aucun digest de référence n'est disponible dans le dépôt. Les sorties du notebook attestent le comptage et la lecture JSON, pas l'intégrité binaire.
 
-**Important :** les fichiers `data/*.jsonl` et `data/merchants.json` ne sont pas versionnés sur GitHub. Chaque collaborateur doit exécuter la procédure et charger les données dans son propre MinIO local.
+## Réutilisation
 
-## 4. Critères de validation
-
-- [x] ST-06-01 — 50 000 événements générés
-- [x] ST-06-02 — JSONL et schéma validés
-- [x] ST-06-03 — Données stockées dans MinIO et intégrité SHA-256 vérifiée
-- [x] ST-06-04 — Lecture Spark via S3A et comptage de 50 000 lignes
-
-**Livrables :** validateur Python, notebook Spark et documentation de reproductibilité.
+[US-07](us-07-analyses-rdd.md) lit ce fichier avec `textFile` ; US-09 pourra utiliser `spark.read.schema(...).json(...)`. Le notebook US-06 infère actuellement `amount_mad` en `double` et `event_time` en `string` : définir explicitement les types lors des prochaines US, notamment pour les montants et dates. Conserver les doublons et événements retardés dans Bronze. Chaque collaborateur doit générer et charger sa copie locale avant les analyses.

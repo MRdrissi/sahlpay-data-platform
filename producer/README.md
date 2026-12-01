@@ -9,7 +9,7 @@ Générateur de transactions simulées SahlPay : paiements commerçants (P2M) et
 - Trois scénarios de fraude potentielle : appareils partagés, transferts circulaires et comptes collecteurs.
 - Référentiel de 300 commerçants, créé automatiquement s'il est absent.
 
-Chaque événement contient : `tx_id`, `type`, `payer_wallet`, `payee_id`, `device_id`, `city`, `channel`, `status`, `amount_mad` et `event_time` (UTC).
+Le [contrat des dix champs et du référentiel](../docs/epics/epic-01/us-02-producer.md#livrables) est décrit dans US-02. Pour le lot de référence reproductible et son chargement MinIO, suivre [US-06](../docs/epics/epic-02/us-06-bronze-history.md#utilisation).
 
 ## Installation
 
@@ -61,8 +61,10 @@ docker compose up -d kafka
 docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list
 
 # Créer le topic local s'il est absent
-docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic transactions --partitions 1 --replication-factor 1
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic transactions --partitions 3 --replication-factor 1
 ```
+
+Si le topic existe déjà, vérifier ses trois partitions avec la [procédure US-05](../docs/epics/epic-01/us-05-cluster-validation.md#utilisation) : `--if-not-exists` ne modifie pas un topic existant.
 
 Dans un premier terminal, écouter les nouveaux messages :
 
