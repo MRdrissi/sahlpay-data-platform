@@ -46,8 +46,63 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_LOG_DIRS: "/var/lib/kafka/data"
 
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+
     volumes:
       - kafka_data:/var/lib/kafka/data
+    networks:
+      - sahlpay-network
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 30s
+      timeout: 15s
+      retries: 10
+      start_period: 30s
+
+  kafka-init:
+    image: apache/kafka:3.9.1
+
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+    entrypoint: [ "/bin/sh", "-ec" ]
+
+    command:
+      - |
+        echo "Initializing Kafka topics..."
+
+        /opt/kafka/bin/kafka-topics.sh \
+          --bootstrap-server kafka:9092 \
+          --create \
+          --if-not-exists \
+          --topic transactions \
+          --partitions 3 \
+          --replication-factor 1
+
+        description=$$(/opt/kafka/bin/kafka-topics.sh \
+          --bootstrap-server kafka:9092 \
+          --describe \
+          --topic transactions)
+
+        printf '%s\n' "$$description"
+
+        if ! printf '%s\n' "$$description" | grep -Eq 'PartitionCount:[[:space:]]+3[[:space:]]'; then
+          echo "ERROR: transactions must have 3 partitions"
+          exit 1
+        fi
+
+        if ! printf '%s\n' "$$description" | grep -Eq 'ReplicationFactor:[[:space:]]+1[[:space:]]'; then
+          echo "ERROR: transactions must have replication factor 1"
+          exit 1
+        fi
+
+        echo "Kafka initialization completed successfully."
+
+    restart: "no"
+
     networks:
       - sahlpay-network
 
