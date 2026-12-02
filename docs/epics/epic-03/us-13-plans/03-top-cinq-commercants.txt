@@ -1,0 +1,37 @@
+== Parsed Logical Plan ==
+GlobalLimit 5
++- LocalLimit 5
+   +- Sort [total_mad#84 DESC NULLS LAST, payee_id#3 ASC NULLS FIRST], true
+      +- Aggregate [payee_id#3], [payee_id#3, sum(amount_mad#8) AS total_mad#84]
+         +- Filter (status#7 = COMPLETED)
+            +- Filter (type#1 = P2M)
+               +- Relation [tx_id#0,type#1,payer_wallet#2,payee_id#3,device_id#4,city#5,channel#6,status#7,amount_mad#8,event_time#9] json
+
+== Analyzed Logical Plan ==
+payee_id: string, total_mad: decimal(28,2)
+GlobalLimit 5
++- LocalLimit 5
+   +- Sort [total_mad#84 DESC NULLS LAST, payee_id#3 ASC NULLS FIRST], true
+      +- Aggregate [payee_id#3], [payee_id#3, sum(amount_mad#8) AS total_mad#84]
+         +- Filter (status#7 = COMPLETED)
+            +- Filter (type#1 = P2M)
+               +- Relation [tx_id#0,type#1,payer_wallet#2,payee_id#3,device_id#4,city#5,channel#6,status#7,amount_mad#8,event_time#9] json
+
+== Optimized Logical Plan ==
+GlobalLimit 5
++- LocalLimit 5
+   +- Sort [total_mad#84 DESC NULLS LAST, payee_id#3 ASC NULLS FIRST], true
+      +- Aggregate [payee_id#3], [payee_id#3, sum(amount_mad#8) AS total_mad#84]
+         +- Project [payee_id#3, amount_mad#8]
+            +- Filter ((isnotnull(type#1) AND isnotnull(status#7)) AND ((type#1 = P2M) AND (status#7 = COMPLETED)))
+               +- Relation [tx_id#0,type#1,payer_wallet#2,payee_id#3,device_id#4,city#5,channel#6,status#7,amount_mad#8,event_time#9] json
+
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=false
++- TakeOrderedAndProject(limit=5, orderBy=[total_mad#84 DESC NULLS LAST,payee_id#3 ASC NULLS FIRST], output=[payee_id#3,total_mad#84])
+   +- HashAggregate(keys=[payee_id#3], functions=[sum(amount_mad#8)], output=[payee_id#3, total_mad#84])
+      +- Exchange hashpartitioning(payee_id#3, 200), ENSURE_REQUIREMENTS, [plan_id=48]
+         +- HashAggregate(keys=[payee_id#3], functions=[partial_sum(amount_mad#8)], output=[payee_id#3, sum#186, isEmpty#187])
+            +- Project [payee_id#3, amount_mad#8]
+               +- Filter (((isnotnull(type#1) AND isnotnull(status#7)) AND (type#1 = P2M)) AND (status#7 = COMPLETED))
+                  +- FileScan json [type#1,payee_id#3,status#7,amount_mad#8] Batched: false, DataFilters: [isnotnull(type#1), isnotnull(status#7), (type#1 = P2M), (status#7 = COMPLETED)], Format: JSON, Location: InMemoryFileIndex(1 paths)[s3a://lake/bronze/history/transactions_history.jsonl], PartitionFilters: [], PushedFilters: [IsNotNull(type), IsNotNull(status), EqualTo(type,P2M), EqualTo(status,COMPLETED)], ReadSchema: struct<type:string,payee_id:string,status:string,amount_mad:decimal(18,2)>

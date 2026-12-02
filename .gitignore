@@ -27,6 +27,8 @@ Thumbs.db
 data/*
 !data/.gitkeep
 *.jsonl
+# Fixtures de test versionnées
+!spark/batch/tests/fixtures/dataframes/*.jsonl
 !spark/batch/tests/fixtures/us07_reference.jsonl
 *.parquet
 *.crc

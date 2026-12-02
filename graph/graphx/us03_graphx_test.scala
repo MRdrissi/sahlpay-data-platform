@@ -1,6 +1,6 @@
 // =========================================================
 // US-03 / SBD-60 - Validation de GraphX en Scala
-// Execution : voir docs/epics/EPIC-01-infrastructure.md
+// Execution : voir docs/epics/epic-01/us-03-dependencies.md
 // =========================================================
 import org.apache.spark.graphx._
 import org.apache.spark.rdd.RDD

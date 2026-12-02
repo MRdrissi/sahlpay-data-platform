@@ -1,95 +1,61 @@
-# US-08 — Analyse de l'exécution Spark RDD
+# US-08 — Analyse de l'exécution Spark
 
-**EPIC-02 — Spark RDD**
+## Objectif
 
-## 1. Objectif et prérequis
+Observer transformations/actions, lineage, DAG, stages, tasks et shuffles des traitements RDD d'US-07.
 
-Cette US analyse l'exécution distribuée des traitements de l'US-07 : transformations, actions, lineage, DAG, stages, tasks et shuffles.
+## Livrables
 
-**Prérequis :**
-- Infrastructure Spark de l'US-03 opérationnelle.
-- Historique Bronze de 50 000 événements chargé dans MinIO conformément aux [commandes de l'US-06](us-06-bronze-history.md#2-reproduire-la-procédure).
-- Code RDD de l'[US-07](../../../spark/batch/us07_rdd.py).
+[Notebook d'analyse](../../../notebooks/05_us08_spark_execution_analysis.ipynb), utilisant le [module US-07](../../../spark/batch/us07_rdd.py) et la source `s3a://lake/bronze/history/transactions_history.jsonl`. Les captures sont liées ci-dessous à leurs emplacements actuels.
 
-Source : `s3a://lake/bronze/history/transactions_history.jsonl`
+## Utilisation
 
-## 2. Reproduire les expériences
-
-Depuis PowerShell, à la racine du dépôt :
+Préparer [l'historique US-06](us-06-bronze-history.md#utilisation) et les [dépendances Spark](../epic-01/us-03-dependencies.md). PowerShell à la racine :
 
 ```powershell
 docker compose up -d --build minio spark-master spark-worker-1 spark-worker-2 jupyter
 docker compose cp .\spark\batch jupyter:/tmp
 ```
 
-Depuis JupyterLab (`http://localhost:8888`), ouvrir :
+Ouvrir `05_us08_spark_execution_analysis.ipynb` dans Jupyter (http://localhost:8888), redémarrer le kernel et exécuter les cellules dans l'ordre. `sc.addPyFile("/tmp/batch/us07_rdd.py")` distribue le module aux Executors ; `sys.path` seul ne suffit pas.
 
-`notebooks/05_us08_spark_execution_analysis.ipynb`
+Garder la session active pendant l'inspection de http://localhost:4040. Le notebook ne contient pas de cellule d'arrêt : exécuter **`spark.stop()` après l'observation** pour libérer le cluster.
 
-Redémarrer le kernel, puis exécuter les cellules dans l'ordre. Le notebook utilise les fonctions de l'US-07, sans les modifier.
+## Validation
 
-**Important :** `sc.addPyFile("/tmp/batch/us07_rdd.py")` distribue le module Python aux Executors. Un simple ajout à `sys.path` ne suffit pas sur les Workers.
+| Opération observée | Catégorie / contrôle |
+|---|---|
+| `map`, `filter`, `mapValues` | Transformations narrow, locales aux partitions |
+| `reduceByKey` | Transformation wide avec shuffle dans ce traitement |
+| `count`, `collect`, `takeOrdered` | Actions déclenchant les calculs |
+| `cache` | Persistance après matérialisation ; 2 partitions, 2,3 MiB observées |
+| `toDebugString()` | Lineage contenant `HadoopRDD`, `PythonRDD`, `ShuffledRDD` |
 
-Spark UI : `http://localhost:4040` (garder la session Spark active).
+Les assertions retrouvent **1 919 P2M COMPLETED à Marrakech**, **4 755 142,96 MAD**, moyenne **2 477,93 MAD** (`VALIDATION OK`). Jobs observés : `SUCCEEDED`.
 
-## 3. Transformations, actions et lineage — ST-08-01/02
+Agrégation observée :
 
-| Opération | Catégorie | Effet |
+| Mesure | Stage 1 : préparation du shuffle | Stage 2 : agrégation finale |
 |---|---|---|
-| `map`, `filter`, `mapValues` | Narrow | Traitement local des partitions |
-| `reduceByKey` | Wide | Agrégation par clé avec shuffle |
-| `count`, `collect`, `takeOrdered` | Action | Déclenche un calcul Spark |
-| `cache` | Persistance | Mémorise les partitions après matérialisation |
-
-`toDebugString()` permet d'inspecter les dépendances RDD. Le lineage observé contient `HadoopRDD`, `PythonRDD` et `ShuffledRDD`.
-
-**Validation :** 2 partitions mises en cache (2,3 MiB), 1 919 transactions P2M terminées à Marrakech, total de **4 755 142,96 MAD**.
-
-## 4. DAG, Stages et Tasks — ST-08-03/04
-
-Le Job d'agrégation observé dans Spark UI comporte :
-
-| Mesure | Stage 1 | Stage 2 |
-|---|---|---|
-| Rôle | Préparation du shuffle | Agrégation finale |
 | Tasks | 2/2 | 2/2 |
 | Durée | 0,7 s | 0,8 s |
 | Shuffle | Write : 236 B | Read : 236 B |
 
-Le shuffle sépare les deux stages. Les Tasks d'un même stage peuvent s'exécuter en parallèle. Les Tasks observées ont été exécutées sur `spark-worker-1`.
+Les tasks observées s'exécutent sur `spark-worker-1` ; cette expérience ne prouve pas l'utilisation simultanée des deux Workers. Preuves : [DAG](../../screenshots/epic-02/us-08/01-dag-agregation.png), [tasks](../../screenshots/epic-02/us-08/02-taches-stage-2.png).
 
-Captures : [EPIC-02-US-08_dag_aggregation.png](../../screenshots/epic-02/1-EPIC-02-US-08_dag_aggregation.png) et [EPIC-02-US-08_stage2_tasks.png](../../screenshots/epic-02/2-EPIC-02-US-08_stage2_tasks.png).
+Expériences sur **32 123 événements P2M**, à partir du même RDD mis en cache :
 
-## 5. Analyse des shuffles — ST-08-05
-
-Expériences sur **32 123 événements P2M** :
-
-| Traitement | Stages | Shuffle |
+| Traitement | Stages | Shuffle observé |
 |---|---:|---:|
 | `filter + map + count` | 1 | 0 B |
-| `reduceByKey + collect` | 2 | 910 B |
+| `summarize_by_city` (`reduceByKey + collect`, montant et effectif) | 2 | 910 B |
+| `reduceByKey(add)` (montant seul) | 2 | 838 B lus/écrits ; 1,800 s Python |
+| `groupByKey().mapValues(sum)` (montant seul) | 2 | 215,4 KiB lus/écrits ; 1,206 s Python |
 
-Comparaison de deux agrégations donnant les mêmes totaux par ville :
+Les deux dernières opérations produisent les mêmes totaux par ville ; `groupByKey` redistribue environ **263 fois** plus de données. Preuves : [reduceByKey](../../screenshots/epic-02/us-08/03-shuffle-reduce-by-key.png), [groupByKey](../../screenshots/epic-02/us-08/04-shuffle-group-by-key.png).
 
-| Mesure | reduceByKey | groupByKey |
-|---|---:|---:|
-| Shuffle Write | 838 B | 215,4 KiB |
-| Shuffle Read | 838 B | 215,4 KiB |
-| Durée Python | 1,800 s | 1,206 s |
+## Réutilisation
 
-`groupByKey()` a redistribué environ **263 fois plus de données**. `reduceByKey()` réduit le trafic grâce à l'agrégation locale.
+Identifier les actions, inspecter `toDebugString()`, puis relever Jobs, Stages, Tasks et Shuffle Read/Write dans Spark UI. Le notebook nomme les expériences avec `setJobGroup` (`US08-ST05-A`, `US08-ST05-B`, `US08-ST05-REDUCE`, `US08-ST05-GROUP`).
 
-Les durées ne constituent pas un benchmark : ces exécutions sont trop limitées pour conclure à la supériorité temporelle d'une opération.
-
-## 6. Validation et réutilisation
-
-**Vérifications effectuées :**
-- Calculs et assertions du notebook : `VALIDATION OK`.
-- Jobs Spark terminés avec `SUCCEEDED`.
-- Lineage et DAG inspectés.
-- Shuffle Read/Write mesurés.
-- Résultats `reduceByKey` et `groupByKey` identiques.
-
-Pour les US suivantes, réutiliser le notebook et la méthode d'analyse : identifier les actions, examiner le lineage, puis consulter les Jobs, Stages, Tasks et métriques Shuffle dans Spark UI.
-
-Les identifiants de Jobs, les durées et les volumes de shuffle peuvent varier selon l'exécution, le partitionnement et l'environnement.
+Les identifiants, durées, volumes de shuffle et partitions dépendent de l'environnement et de l'exécution. Ces mesures limitées ne sont **pas un benchmark** : conserver source, périmètre, partitionnement et état du cache pour les futures comparaisons RDD/DataFrames/SQL.

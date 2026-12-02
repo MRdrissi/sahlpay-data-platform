@@ -1,0 +1,3 @@
+{"tx_id":"TX-0000000011","type":"P2M","payer_wallet":"W-10011","payee_id":"M-001","device_id":"D-10011","city":"Rabat","channel":"APP","status":"COMPLETED","amount_mad":null,"event_time":"2026-11-07T08:00:12Z"}
+{"tx_id":"TX-0000000012","type":"P2M","payer_wallet":"W-10012","payee_id":"M-002","device_id":"D-10012","city":"Casablanca","channel":"QR","status":"COMPLETED","amount_mad":0.00,"event_time":"2026-11-07T08:00:13Z"}
+{"tx_id":"TX-0000000013","type":"P2M","payer_wallet":"W-10013","payee_id":"M-003","device_id":"D-10013","city":"Fes","channel":"APP","status":"UNKNOWN","amount_mad":100.00,"event_time":"2026-11-07T08:00:14Z"}
