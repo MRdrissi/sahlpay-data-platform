@@ -20,6 +20,7 @@ from spark.batch.dataframe_loader import (
 
 from spark.streaming.us16_bronze_sink import (
     BRONZE_RAW_PATH,
+    BRONZE_CHECKPOINT_PATH,
     start_bronze_sink,
 )
 
@@ -171,14 +172,16 @@ class TestBronzeSink(unittest.TestCase):
         writer.outputMode.return_value = writer
         writer.option.return_value = writer
 
-        result = start_bronze_sink(
-            stream,
-            checkpoint_path="test-checkpoint",
-        )
+        result = start_bronze_sink(stream)
 
         self.assertEqual(
             BRONZE_RAW_PATH,
             "s3a://lake/bronze/transactions_raw/",
+        )
+
+        self.assertEqual(
+            BRONZE_CHECKPOINT_PATH,
+            "s3a://lake/checkpoints/bronze_transactions/",
         )
 
         stream.select.assert_called_once_with(
@@ -198,7 +201,7 @@ class TestBronzeSink(unittest.TestCase):
         )
 
         writer.option.assert_any_call(
-            "checkpointLocation", "test-checkpoint"
+            "checkpointLocation", BRONZE_CHECKPOINT_PATH
         )
 
         writer.option.assert_any_call(
@@ -316,6 +319,21 @@ class TestBronzeSink(unittest.TestCase):
             final_output,
             first_batch + second_batch,
             )
+
+    def test_custom_destination_requires_isolated_checkpoint(self):
+        stream = MagicMock()
+        stream.isStreaming = True
+
+        with self.assertRaisesRegex(
+                ValueError,
+                "requires an isolated checkpoint path",
+        ):
+            start_bronze_sink(
+                stream,
+                destination_path=self.destination.as_uri(),
+            )
+
+        stream.select.assert_not_called()
 
 
 if __name__ == "__main__":

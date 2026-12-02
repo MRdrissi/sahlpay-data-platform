@@ -12,11 +12,15 @@ from spark.batch.dataframe_loader import (
 
 BRONZE_RAW_PATH = "s3a://lake/bronze/transactions_raw/"
 
+BRONZE_CHECKPOINT_PATH = (
+    "s3a://lake/checkpoints/bronze_transactions/"
+)
+
 
 def start_bronze_sink(
         transactions_df: DataFrame,
         *,
-        checkpoint_path: str,
+        checkpoint_path: str = BRONZE_CHECKPOINT_PATH,
         destination_path: str = BRONZE_RAW_PATH,
         available_now: bool = False,
 ) -> StreamingQuery:
@@ -25,8 +29,8 @@ def start_bronze_sink(
     Preserve all transaction records and contract fields.
     Do not apply business filtering, deduplication or watermarks.
 
-    The destination and checkpoint paths can be overridden
-    for isolated integration tests.
+    Use a persistent and dedicated checkpoint by default.
+    Tests must provide isolated destination and checkpoint paths.
     """
 
     if not transactions_df.isStreaming:
@@ -34,7 +38,15 @@ def start_bronze_sink(
             "Bronze sink requires a streaming DataFrame."
         )
 
-    # Preserve the ten fields of the transaction contract.
+    if (
+            destination_path != BRONZE_RAW_PATH
+            and checkpoint_path == BRONZE_CHECKPOINT_PATH
+    ):
+        raise ValueError(
+            "A custom destination requires an isolated "
+            "checkpoint path."
+        )
+
     bronze_df = transactions_df.select(
         *TRANSACTION_SCHEMA.fieldNames()
     )
@@ -50,7 +62,6 @@ def start_bronze_sink(
         .option("timeZone", TIMEZONE)
     )
 
-    # Bounded execution for deterministic integration tests.
     if available_now:
         writer = writer.trigger(availableNow=True)
 
