@@ -140,6 +140,7 @@ services:
 
     volumes:
       - ./notebooks:/home/spark/notebooks
+      - ./spark:/home/spark/spark
       - ./infrastructure/spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
       - ivy_cache:/home/spark/.ivy2
 
