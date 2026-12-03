@@ -34,7 +34,8 @@ flowchart LR
     B --> C[Transformations]
     C --> D[Result Table]
     D --> E[Sink]
-    C -. Progression .-> F[Checkpoint]
+    C -.-> F[Checkpoint]
+    E -.-> F
 ```
 
 Une source streaming est déclarée avec `readStream`.
@@ -49,6 +50,8 @@ L'appel à `writeStream.start()` déclenche son exécution.
 | Transformation | Parsing JSON — US-15 |
 | Sink | Bronze JSON dans MinIO — US-16 |
 | Checkpoint | Stockage persistant MinIO — US-16 |
+| Agrégations streaming | Agrégations par ville et statut — US-17 |
+| Gestion des événements tardifs | Watermark de 10 minutes — US-17 |
 
 Le pipeline Bronze constitue une application concrète
 de ce modèle.
@@ -108,9 +111,10 @@ result_df = transactions_df.groupBy("city").count()
 Spark actualise les résultats à partir des nouveaux
 événements et de l'état de l'agrégation.
 
-Les valeurs présentées dans cet exemple sont
-illustratives et ne constituent pas encore des
-résultats expérimentaux.
+Cet exemple conceptuel utilise le même jeu de données
+que les expérimentations de la section 8. La table
+ci-dessus représente l'état logique cumulé, pas
+nécessairement les lignes émises par chaque mode.
 
 ## 4. Micro-batch Processing
 
@@ -133,12 +137,11 @@ un micro-batch comporte notamment :
 
 ```mermaid
 flowchart LR
-    A[Incoming Events] --> B[Micro-batch 0]
-    A --> C[Micro-batch 1]
-    A --> D[Micro-batch 2]
-    B --> E[Output 0]
-    C --> F[Output 1]
-    D --> G[Output 2]
+    A[Micro-batch 0] --> B[Output and commit 0]
+    B --> C[Micro-batch 1]
+    C --> D[Output and commit 1]
+    D --> E[Micro-batch 2]
+    E --> F[Output and commit 2]
 ```
 
 Les micro-batches d'une même requête sont
@@ -264,13 +267,17 @@ Le moteur continu présente plusieurs restrictions :
 
 - Les agrégations et jointures ne sont pas prises
   en charge.
-- Les projections et filtres sont pris en charge.
+- Les projections et filtres sont pris en charge,
+  sauf certaines fonctions temporelles telles que
+  `current_timestamp()` et `current_date()`.
 - Les sources compatibles sont Kafka et rate.
 - Les sinks compatibles incluent Kafka, memory
   et console.
 - Les sinks fichiers JSON et Parquet ne sont pas
   pris en charge.
-- L'utilisation de foreachBatch est incompatible
+- Pour les requêtes sans agrégation étudiées ici,
+  le mode de sortie Append est approprié.
+- L'utilisation de `foreachBatch` est incompatible
   avec le moteur continu.
 - Les tâches de lecture nécessitent suffisamment
   de ressources pour fonctionner en parallèle.
@@ -313,8 +320,9 @@ internes lors d'une reprise.
 
 **At-least-once :**
 
-Un événement peut être traité plusieurs fois,
-notamment lors d'une reprise après un incident.
+Un événement est traité au moins une fois lorsque
+la reprise aboutit, mais peut être traité plusieurs fois,
+notamment après un incident.
 
 La garantie de bout en bout dépend également du sink.
 Par exemple, une écriture vers Kafka peut produire
@@ -339,14 +347,6 @@ après un arrêt normal, avec conservation des
 
 Ils ne constituent toutefois pas une démonstration
 exhaustive de la tolérance aux pannes brutales.
-
-## 7. Références
-
-- [Apache Spark 3.5.7 — Structured Streaming Programming Guide](https://spark.apache.org/docs/3.5.7/structured-streaming-programming-guide.html)
-- [Apache Spark 3.5.7 — Trigger API](https://spark.apache.org/docs/3.5.7/api/java/org/apache/spark/sql/streaming/Trigger.html)
-- [Apache Spark 3.5.7 — DataStreamWriter API](https://spark.apache.org/docs/3.5.7/api/scala/org/apache/spark/sql/streaming/DataStreamWriter.html)
-- [SahlPay — Documentation US-16](us-16-bronze-streaming.md)
-
 
 ## 7. Les modes de sortie (Output Modes)
 
@@ -381,8 +381,9 @@ peuvent être modifiés indéfiniment par de nouveaux
 cette requête.
 
 Avec une agrégation temporelle et un watermark
-correctement défini, Append peut émettre les résultats
-des fenêtres considérées comme définitives.
+correctement défini sur la colonne de temps utilisée
+par l'agrégation, Append émet les résultats lorsque
+le watermark permet de finaliser les fenêtres.
 
 Complete conserve l'intégralité de l'état agrégé.
 Le watermark ne permet pas d'éliminer cet état comme
@@ -446,9 +447,15 @@ Par exemple, Update avec un sink Kafka publie les
 résultats modifiés, mais ne remplace pas automatiquement
 les anciens messages.
 
-Avec ForeachBatch, la logique d'écriture est définie
+Avec `foreachBatch`, la logique d'écriture est définie
 par le développeur. Les garanties de persistance
-dépendent donc de son implémentation.
+dépendent de cette implémentation : par défaut,
+l'écriture est at-least-once. Une déduplication ou
+une écriture idempotente fondée sur `batchId` peut
+permettre une garantie exactly-once côté destination.
+`foreachBatch` ne fonctionne pas en mode continu.
+Console et Memory sont destinés au débogage, pas à
+la persistance durable des résultats.
 
 ## 8. Expérimentations reproductibles
 
@@ -636,12 +643,10 @@ docker compose exec -T `
     /home/spark/spark/streaming/tests/test_us18_output_modes.py
 ```
 
-Résultat de validation attendu :
-
-```text
-Ran 3 tests
-OK
-```
+Bilan de validation : les trois tests ont réussi.
+À la reproduction, unittest doit afficher `OK` après
+l'exécution des trois tests. La durée dépend de
+l'environnement.
 
 Les tests vérifient les effectifs, les identifiants
 des micro-batches, les colonnes, le contenu exact
@@ -711,3 +716,11 @@ sur plusieurs micro-batches.
 Le choix d'un mode dépend de la nature de la
 requête, des besoins fonctionnels, des garanties
 attendues et des capacités du sink.
+
+## 10. Références
+
+- [Apache Spark 3.5.7 — Structured Streaming Programming Guide](https://spark.apache.org/docs/3.5.7/structured-streaming-programming-guide.html)
+- [Apache Spark 3.5.7 — Trigger API](https://spark.apache.org/docs/3.5.7/api/java/org/apache/spark/sql/streaming/Trigger.html)
+- [Apache Spark 3.5.7 — DataStreamWriter API](https://spark.apache.org/docs/3.5.7/api/scala/org/apache/spark/sql/streaming/DataStreamWriter.html)
+- [SahlPay — Documentation US-16](us-16-bronze-streaming.md)
+- [SahlPay — Documentation US-17](us-17-aggregations-watermark.md)
