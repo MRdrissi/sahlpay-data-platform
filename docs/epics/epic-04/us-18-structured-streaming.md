@@ -346,3 +346,368 @@ exhaustive de la tolérance aux pannes brutales.
 - [Apache Spark 3.5.7 — Trigger API](https://spark.apache.org/docs/3.5.7/api/java/org/apache/spark/sql/streaming/Trigger.html)
 - [Apache Spark 3.5.7 — DataStreamWriter API](https://spark.apache.org/docs/3.5.7/api/scala/org/apache/spark/sql/streaming/DataStreamWriter.html)
 - [SahlPay — Documentation US-16](us-16-bronze-streaming.md)
+
+
+## 7. Les modes de sortie (Output Modes)
+
+### 7.1. Principe
+
+Le mode de sortie détermine quelles lignes de la table
+logique de résultats sont transmises au sink après
+chaque déclenchement.
+
+Il ne doit pas être confondu avec le trigger :
+
+- Trigger : quand et comment exécuter le traitement.
+- Output mode : quelles lignes transmettre au sink.
+
+### 7.2. Comparaison des trois modes
+
+| Critère | Append | Update | Complete |
+|---|---|---|---|
+| Lignes émises | Nouvelles lignes définitives | Lignes nouvelles ou modifiées | Toute la table de résultats |
+| Lignes inchangées réémises | Non | Non | Oui |
+| Requête sans agrégation | Oui | Oui | Non |
+| Agrégation globale sans watermark | Non | Oui | Oui |
+| Agrégation temporelle avec watermark compatible | Oui | Oui | Oui |
+| Cas d'utilisation | Archivage des événements | Actualisation incrémentale | Snapshot des agrégations |
+
+Sans agrégation, Update produit les mêmes nouvelles
+lignes qu'Append.
+
+Pour une agrégation globale par ville, les résultats
+peuvent être modifiés indéfiniment par de nouveaux
+événements. Append n'est donc pas compatible avec
+cette requête.
+
+Avec une agrégation temporelle et un watermark
+correctement défini, Append peut émettre les résultats
+des fenêtres considérées comme définitives.
+
+Complete conserve l'intégralité de l'état agrégé.
+Le watermark ne permet pas d'éliminer cet état comme
+dans les modes Append et Update compatibles.
+
+### 7.3. Syntaxe PySpark
+
+Mode Append :
+
+```python
+query = (
+    streaming_df.select("tx_id", "city")
+    .writeStream
+    .outputMode("append")
+    .format("console")
+    .start()
+)
+```
+
+Mode Update :
+
+```python
+query = (
+    streaming_df.groupBy("city").count()
+    .writeStream
+    .outputMode("update")
+    .format("console")
+    .start()
+)
+```
+
+Mode Complete :
+
+```python
+query = (
+    streaming_df.groupBy("city").count()
+    .writeStream
+    .outputMode("complete")
+    .format("console")
+    .start()
+)
+```
+
+### 7.4. Compatibilité des sinks dans Spark 3.5.7
+
+| Sink | Append | Update | Complete |
+|---|:---:|:---:|:---:|
+| Fichiers JSON / Parquet | Oui | Non | Non |
+| Console | Oui | Oui | Oui |
+| Kafka | Oui | Oui | Oui |
+| ForeachBatch | Oui | Oui | Oui |
+| Memory | Oui | Non | Oui |
+
+La compatibilité du sink ne dispense pas de vérifier
+celle de la requête elle-même.
+
+Le mode de sortie ne définit pas automatiquement
+la stratégie de mise à jour du système de destination.
+
+Par exemple, Update avec un sink Kafka publie les
+résultats modifiés, mais ne remplace pas automatiquement
+les anciens messages.
+
+Avec ForeachBatch, la logique d'écriture est définie
+par le développeur. Les garanties de persistance
+dépendent donc de son implémentation.
+
+## 8. Expérimentations reproductibles
+
+### 8.1. Objectif
+
+Comparer les résultats réellement produits par Spark
+pour les trois modes de sortie après plusieurs
+micro-batches.
+
+Les expérimentations sont indépendantes du pipeline
+principal de SahlPay et n'utilisent ni Kafka ni MinIO.
+
+### 8.2. Environnement
+
+- Apache Spark 3.5.7.
+- PySpark dans le conteneur Jupyter.
+- Exécution locale avec deux threads : local[2].
+- Source streaming : fichiers JSON.
+- Trois fichiers de deux événements chacun.
+- Un fichier par micro-batch.
+- Trigger AvailableNow.
+- Sink ForeachBatch.
+- Checkpoints temporaires et isolés.
+- Validation automatique avec unittest.
+
+### 8.3. Fichiers sources
+
+- [Implémentation des expérimentations](../../../spark/streaming/experiments/us18_output_modes.py)
+- [Tests des modes de sortie](../../../spark/streaming/tests/test_us18_output_modes.py)
+
+Les dates de modification des fichiers sources
+sont définies explicitement afin de garantir leur
+ordre de traitement.
+
+ForeachBatch permet de collecter les lignes réellement
+émises par chaque micro-batch.
+
+### 8.4. Données d'entrée
+
+| Batch | Transaction | Ville |
+|---|---|---|
+| 0 | TX-001 | Rabat |
+| 0 | TX-002 | Fes |
+| 1 | TX-003 | Rabat |
+| 1 | TX-004 | Tanger |
+| 2 | TX-005 | Fes |
+| 2 | TX-006 | Rabat |
+
+Chaque expérimentation traite exactement six événements.
+
+### 8.5. Résultats du mode Append
+
+Requête utilisée :
+
+```python
+streaming_df.select("tx_id", "city")
+```
+
+| Batch | Lignes émises |
+|---|---|
+| 0 | TX-001 / Rabat ; TX-002 / Fes |
+| 1 | TX-003 / Rabat ; TX-004 / Tanger |
+| 2 | TX-005 / Fes ; TX-006 / Rabat |
+
+- Micro-batches : 3.
+- Événements entrants : 6.
+- Lignes émises : 6.
+- Validation : réussie.
+
+Seules les nouvelles transactions sont transmises
+au sink.
+
+![Validation Append](../../screenshots/epic-04/us-18/01-append-mode.png)
+
+### 8.6. Résultats du mode Update
+
+Requête utilisée :
+
+```python
+streaming_df.groupBy("city").count()
+```
+
+| Batch | Fes | Rabat | Tanger |
+|---|---:|---:|---:|
+| 0 | 1 | 1 | — |
+| 1 | — | 2 | 1 |
+| 2 | 2 | 3 | — |
+
+Le symbole — indique qu'aucune ligne n'est émise
+pour cette ville dans le micro-batch concerné.
+
+- Micro-batches : 3.
+- Événements entrants : 6.
+- Lignes émises : 6.
+- Validation : réussie.
+
+Seuls les compteurs nouveaux ou modifiés sont
+transmis au sink.
+
+Par exemple, Fes n'est pas réémise au batch 1,
+car son compteur n'a pas changé.
+
+![Validation Update](../../screenshots/epic-04/us-18/02-update-mode.png)
+
+### 8.7. Résultats du mode Complete
+
+Requête utilisée :
+
+```python
+streaming_df.groupBy("city").count()
+```
+
+| Batch | Fes | Rabat | Tanger |
+|---|---:|---:|---:|
+| 0 | 1 | 1 | — |
+| 1 | 1 | 2 | 1 |
+| 2 | 2 | 3 | 1 |
+
+- Micro-batches : 3.
+- Événements entrants : 6.
+- Lignes émises : 8.
+- Validation : réussie.
+
+Toute la table agrégée est transmise au sink,
+y compris les lignes dont les valeurs sont inchangées.
+
+![Validation Complete](../../screenshots/epic-04/us-18/03-complete-mode.png)
+
+### 8.8. Comparaison expérimentale
+
+| Indicateur | Append | Update | Complete |
+|---|---:|---:|---:|
+| Événements entrants | 6 | 6 | 6 |
+| Micro-batches | 3 | 3 | 3 |
+| Lignes émises au batch 0 | 2 | 2 | 2 |
+| Lignes émises au batch 1 | 2 | 2 | 3 |
+| Lignes émises au batch 2 | 2 | 2 | 3 |
+| Total des lignes émises | 6 | 6 | 8 |
+| Test automatique | PASS | PASS | PASS |
+
+Les huit lignes du mode Complete ne représentent
+pas huit transactions distinctes.
+
+Elles correspondent aux snapshots successifs
+de la table agrégée.
+
+Update et Complete effectuent ici la même agrégation,
+mais diffèrent dans les lignes transmises au sink.
+
+Append utilise volontairement une projection sans
+agrégation, car l'agrégation globale étudiée n'est
+pas compatible avec ce mode.
+
+Les volumes de sortie ne constituent donc pas
+une comparaison de performances des trois modes.
+
+### 8.9. Reproduction des expérimentations
+
+Depuis la racine du dépôt, démarrer Jupyter si nécessaire :
+
+```powershell
+docker compose up -d --no-deps jupyter
+```
+
+Compiler les fichiers Python :
+
+```powershell
+python -m py_compile `
+    .\spark\streaming\experiments\us18_output_modes.py `
+    .\spark\streaming\tests\test_us18_output_modes.py
+```
+
+Exécuter les tests dans l'environnement Spark :
+
+```powershell
+docker compose exec -T `
+    -e "PYTHONPATH=/home/spark:/opt/spark/python" `
+    -w /home/spark `
+    jupyter /opt/spark/bin/spark-submit `
+    --master "local[2]" `
+    --conf spark.driver.host=127.0.0.1 `
+    --conf spark.driver.bindAddress=127.0.0.1 `
+    --conf spark.pyspark.python=python3 `
+    --conf spark.pyspark.driver.python=python3 `
+    /home/spark/spark/streaming/tests/test_us18_output_modes.py
+```
+
+Résultat de validation attendu :
+
+```text
+Ran 3 tests
+OK
+```
+
+Les tests vérifient les effectifs, les identifiants
+des micro-batches, les colonnes, le contenu exact
+des résultats et la terminaison des requêtes.
+
+## 9. Synthèse et application dans SahlPay
+
+### 9.1. Correspondance avec les User Stories
+
+| Concept | Application dans le projet |
+|---|---|
+| Source streaming Kafka | US-14 |
+| Parsing JSON et sortie Append | US-15 |
+| Persistance Bronze JSON | US-16 |
+| Checkpoint et reprise | US-16 |
+| Agrégations par ville et statut | US-17 |
+| Affichage des agrégations en Complete | US-17 |
+| Watermark et événements tardifs | US-17 |
+| Comparaison des trois modes de sortie | US-18 |
+
+### 9.2. Choix des modes pour SahlPay
+
+Le mode Append est adapté à la couche Bronze,
+car chaque événement reçu doit être conservé
+sans modification des événements précédents.
+
+Le mode Update est adapté à une consommation
+incrémentale des résultats agrégés, à condition
+que le système destinataire gère correctement
+les mises à jour.
+
+Le mode Complete est adapté à la consultation
+de petites tables agrégées, par exemple pour
+la démonstration des compteurs par ville et statut.
+
+Le moteur micro-batch est retenu pour le pipeline
+principal en raison de sa compatibilité avec les
+sinks fichiers, les checkpoints et les agrégations.
+
+### 9.3. Limitations des expérimentations
+
+- Exécution locale et non distribuée sur les Workers.
+- Jeu de données volontairement réduit.
+- Schéma simplifié à deux champs.
+- Source fichiers et checkpoints temporaires.
+- Aucune mesure comparative de latence ou de débit.
+- Continuous Processing étudié théoriquement,
+  sans expérimentation dans cette User Story.
+- Aucune simulation de panne brutale.
+- ForeachBatch utilisé pour observer les résultats,
+  et non comme sink de production.
+
+### 9.4. Conclusion
+
+Structured Streaming représente les flux entrants
+comme des tables logiques non bornées et permet
+leur traitement incrémental.
+
+Le trigger détermine le mode de déclenchement du
+traitement, tandis que l'output mode détermine les
+lignes transmises au sink.
+
+Les trois expérimentations réalisées confirment
+les différences entre Append, Update et Complete
+sur plusieurs micro-batches.
+
+Le choix d'un mode dépend de la nature de la
+requête, des besoins fonctionnels, des garanties
+attendues et des capacités du sink.
