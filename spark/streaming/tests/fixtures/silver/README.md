@@ -78,11 +78,17 @@ Le watermark est calculé en fin de micro-batch sur les lignes valides :
   TX-0000000111 a du retard sur 00:30, mais le watermark courant reste
   23:39 : elle est acceptée.
 - Batch 3 : le doublon de TX-0000000104 AUTHORIZED (23:53) est antérieur
-  au watermark (00:15) et son état a expiré (23:53 + 15 min = 00:08).
-  Il est attendu comme supprimé parce que trop tardif, et non grâce à
-  l'état ; **comportement à confirmer en ST-19-02**.
+  au watermark (00:15), mais sa clé est encore dans l'état : Spark
+  n'évince les clés expirées (`event_time` + 15 min ≤ watermark) qu'**à la
+  fin** du micro-batch. Il est donc supprimé comme doublon, et non comme
+  événement tardif : `numRowsDroppedByWatermark = 0`, puis
+  `numRowsRemoved = 5` (les clés du batch 1). Mesuré en ST-19-02.
+- Au-delà : un doublon exact arrivant après l'éviction de sa clé est
+  antérieur au watermark ; il est écarté comme tardif
+  (`numRowsDroppedByWatermark`) et n'atteint pas Silver.
 
-En lecture batch, la déduplication s'applique à toutes les lignes :
-le résultat attendu est le même, 8 lignes.
+En lecture batch, la déduplication s'applique à toutes les lignes
+(`dropDuplicates`, sans watermark) : le résultat attendu est le même,
+8 lignes.
 
 Ne pas modifier ces fixtures sans mettre à jour ce tableau et les tests.
