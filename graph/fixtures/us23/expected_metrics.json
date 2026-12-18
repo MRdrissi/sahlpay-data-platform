@@ -1,0 +1,614 @@
+{
+  "event_count": 13,
+  "distinct_tx_ids": 12,
+  "vertex_count": 26,
+  "edge_count": 21,
+  "vertex_types": {
+    "wallet": 12,
+    "device": 9,
+    "merchant": 5
+  },
+  "relation_types": {
+    "USES_DEVICE": 11,
+    "TRANSFERS_TO": 6,
+    "PAYS_MERCHANT": 4
+  },
+  "shared_device": {
+    "id": "D-FRAUD-SHARED-000",
+    "wallets": [
+      "W-88001",
+      "W-88002",
+      "W-88003"
+    ],
+    "wallet_count": 3,
+    "pair_count": 3
+  },
+  "cycles": [
+    [
+      "W-88101",
+      "W-88102",
+      "W-88103"
+    ]
+  ],
+  "collector": {
+    "id": "W-88999",
+    "payers": [
+      "W-88200",
+      "W-88201",
+      "W-88202"
+    ],
+    "payer_count": 3,
+    "total_mad": 45,
+    "average_mad": 15
+  },
+  "connected_components": [
+    [
+      "W-88001",
+      "W-88002",
+      "W-88003",
+      "D-FRAUD-SHARED-000",
+      "M-001",
+      "M-002",
+      "M-003"
+    ],
+    [
+      "W-88101",
+      "W-88102",
+      "W-88103",
+      "D-88101",
+      "D-88102",
+      "D-88103"
+    ],
+    [
+      "W-88200",
+      "W-88201",
+      "W-88202",
+      "W-88999",
+      "D-88200",
+      "D-88201",
+      "D-88202"
+    ],
+    [
+      "W-50001",
+      "D-50001",
+      "M-004"
+    ],
+    [
+      "W-50002",
+      "D-50002"
+    ],
+    [
+      "M-005"
+    ]
+  ],
+  "degrees": {
+    "W-88001": {
+      "in_degree": 0,
+      "out_degree": 2,
+      "degree": 2
+    },
+    "W-88002": {
+      "in_degree": 0,
+      "out_degree": 2,
+      "degree": 2
+    },
+    "W-88003": {
+      "in_degree": 0,
+      "out_degree": 2,
+      "degree": 2
+    },
+    "D-FRAUD-SHARED-000": {
+      "in_degree": 3,
+      "out_degree": 0,
+      "degree": 3
+    },
+    "M-001": {
+      "in_degree": 1,
+      "out_degree": 0,
+      "degree": 1
+    },
+    "M-002": {
+      "in_degree": 1,
+      "out_degree": 0,
+      "degree": 1
+    },
+    "M-003": {
+      "in_degree": 1,
+      "out_degree": 0,
+      "degree": 1
+    },
+    "W-88101": {
+      "in_degree": 1,
+      "out_degree": 2,
+      "degree": 3
+    },
+    "W-88102": {
+      "in_degree": 1,
+      "out_degree": 2,
+      "degree": 3
+    },
+    "W-88103": {
+      "in_degree": 1,
+      "out_degree": 2,
+      "degree": 3
+    },
+    "D-88101": {
+      "in_degree": 1,
+      "out_degree": 0,
+      "degree": 1
+    },
+    "D-88102": {
+      "in_degree": 1,
+      "out_degree": 0,
+      "degree": 1
+    },
+    "D-88103": {
+      "in_degree": 1,
+      "out_degree": 0,
+      "degree": 1
+    },
+    "W-88200": {
+      "in_degree": 0,
+      "out_degree": 2,
+      "degree": 2
+    },
+    "W-88201": {
+      "in_degree": 0,
+      "out_degree": 2,
+      "degree": 2
+    },
+    "W-88202": {
+      "in_degree": 0,
+      "out_degree": 2,
+      "degree": 2
+    },
+    "W-88999": {
+      "in_degree": 3,
+      "out_degree": 0,
+      "degree": 3
+    },
+    "D-88200": {
+      "in_degree": 1,
+      "out_degree": 0,
+      "degree": 1
+    },
+    "D-88201": {
+      "in_degree": 1,
+      "out_degree": 0,
+      "degree": 1
+    },
+    "D-88202": {
+      "in_degree": 1,
+      "out_degree": 0,
+      "degree": 1
+    },
+    "W-50001": {
+      "in_degree": 0,
+      "out_degree": 2,
+      "degree": 2
+    },
+    "D-50001": {
+      "in_degree": 1,
+      "out_degree": 0,
+      "degree": 1
+    },
+    "M-004": {
+      "in_degree": 1,
+      "out_degree": 0,
+      "degree": 1
+    },
+    "W-50002": {
+      "in_degree": 0,
+      "out_degree": 1,
+      "degree": 1
+    },
+    "D-50002": {
+      "in_degree": 1,
+      "out_degree": 0,
+      "degree": 1
+    },
+    "M-005": {
+      "in_degree": 0,
+      "out_degree": 0,
+      "degree": 0
+    }
+  },
+  "degrees_by_relation": {
+    "USES_DEVICE": {
+      "W-88001": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "W-88002": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "W-88003": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "D-FRAUD-SHARED-000": {
+        "in_degree": 3,
+        "out_degree": 0,
+        "degree": 3
+      },
+      "M-001": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "M-002": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "M-003": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-88101": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "W-88102": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "W-88103": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "D-88101": {
+        "in_degree": 1,
+        "out_degree": 0,
+        "degree": 1
+      },
+      "D-88102": {
+        "in_degree": 1,
+        "out_degree": 0,
+        "degree": 1
+      },
+      "D-88103": {
+        "in_degree": 1,
+        "out_degree": 0,
+        "degree": 1
+      },
+      "W-88200": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "W-88201": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "W-88202": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "W-88999": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-88200": {
+        "in_degree": 1,
+        "out_degree": 0,
+        "degree": 1
+      },
+      "D-88201": {
+        "in_degree": 1,
+        "out_degree": 0,
+        "degree": 1
+      },
+      "D-88202": {
+        "in_degree": 1,
+        "out_degree": 0,
+        "degree": 1
+      },
+      "W-50001": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "D-50001": {
+        "in_degree": 1,
+        "out_degree": 0,
+        "degree": 1
+      },
+      "M-004": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-50002": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "D-50002": {
+        "in_degree": 1,
+        "out_degree": 0,
+        "degree": 1
+      },
+      "M-005": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      }
+    },
+    "TRANSFERS_TO": {
+      "W-88001": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-88002": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-88003": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-FRAUD-SHARED-000": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "M-001": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "M-002": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "M-003": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-88101": {
+        "in_degree": 1,
+        "out_degree": 1,
+        "degree": 2
+      },
+      "W-88102": {
+        "in_degree": 1,
+        "out_degree": 1,
+        "degree": 2
+      },
+      "W-88103": {
+        "in_degree": 1,
+        "out_degree": 1,
+        "degree": 2
+      },
+      "D-88101": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-88102": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-88103": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-88200": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "W-88201": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "W-88202": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "W-88999": {
+        "in_degree": 3,
+        "out_degree": 0,
+        "degree": 3
+      },
+      "D-88200": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-88201": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-88202": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-50001": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-50001": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "M-004": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-50002": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-50002": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "M-005": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      }
+    },
+    "PAYS_MERCHANT": {
+      "W-88001": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "W-88002": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "W-88003": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "D-FRAUD-SHARED-000": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "M-001": {
+        "in_degree": 1,
+        "out_degree": 0,
+        "degree": 1
+      },
+      "M-002": {
+        "in_degree": 1,
+        "out_degree": 0,
+        "degree": 1
+      },
+      "M-003": {
+        "in_degree": 1,
+        "out_degree": 0,
+        "degree": 1
+      },
+      "W-88101": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-88102": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-88103": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-88101": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-88102": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-88103": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-88200": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-88201": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-88202": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-88999": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-88200": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-88201": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-88202": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "W-50001": {
+        "in_degree": 0,
+        "out_degree": 1,
+        "degree": 1
+      },
+      "D-50001": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "M-004": {
+        "in_degree": 1,
+        "out_degree": 0,
+        "degree": 1
+      },
+      "W-50002": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "D-50002": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      },
+      "M-005": {
+        "in_degree": 0,
+        "out_degree": 0,
+        "degree": 0
+      }
+    }
+  }
+}
