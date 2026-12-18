@@ -86,6 +86,11 @@ Le watermark est calculé en fin de micro-batch sur les lignes valides :
 - Au-delà : un doublon exact arrivant après l'éviction de sa clé est
   antérieur au watermark ; il est écarté comme tardif
   (`numRowsDroppedByWatermark`) et n'atteint pas Silver.
+- Le mécanisme dépend donc du moment de l'éviction. Dans le test
+  Kafka en trois vagues (ST-19-04), un micro-batch sans données évince
+  les 5 clés entre les vagues 2 et 3 : le doublon de TX-0000000104 y est
+  écarté comme tardif (`numRowsDroppedByWatermark = 1`). Le résultat
+  Silver reste identique : 8 lignes.
 
 En lecture batch, la déduplication s'applique à toutes les lignes
 (`dropDuplicates`, sans watermark) : le résultat attendu est le même,
