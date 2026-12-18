@@ -100,7 +100,9 @@ sahlpay-data-platform/
 
 ## Documentation
 
-Les [documentations des epics](docs/epics) regroupent les réalisations, livrables, procédures et résultats de validation. Chaque dossier contient un README de synthèse et les guides des User Stories ; les [captures](docs/screenshots) sont classées par epic et US.
+- Les [documentations des epics](docs/epics) regroupent les réalisations, livrables, procédures et résultats de validation. Chaque dossier contient un README de synthèse et les guides des User Stories ; les [captures](docs/screenshots) sont classées par epic et US.
+
+- [Améliorations du projet](docs/improvements.md)
 
 ## Organisation du travail
 
