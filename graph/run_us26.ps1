@@ -8,11 +8,16 @@
 # ST-26-03.
 #   graphx      : same measurement with the US-25 GraphX code in spark-shell
 #                 (-Overwrite to measure again)
+# ST-26-04.
+#   compare     : equivalence of both exports and median durations (summary Parquet)
+#   show        : print the stored measurement of -Engine graphframes|graphx, no new run
 [CmdletBinding()]
 param(
-    [ValidateSet("check", "publish", "verify", "graphframes", "graphx")]
+    [ValidateSet("check", "publish", "verify", "graphframes", "graphx", "compare", "show")]
     [string] $Action = "check",
-    [switch] $Overwrite
+    [switch] $Overwrite,
+    [ValidateSet("graphframes", "graphx")]
+    [string] $Engine = "graphframes"
 )
 
 $ErrorActionPreference = "Stop"
@@ -84,7 +89,11 @@ try {
         Get-Fingerprint $scala "Scala" | Out-Null
         return
     }
-    if ($Action -eq "graphframes") {
+    if ($Action -eq "show") {
+        $pyArgs = @("/home/spark/graph/graphframes/run_us26_compare.py", "--show", $Engine)
+    } elseif ($Action -eq "compare") {
+        $pyArgs = @("/home/spark/graph/graphframes/run_us26_compare.py")
+    } elseif ($Action -eq "graphframes") {
         $pyArgs = @("/home/spark/graph/graphframes/run_us26_graphframes.py")
         if ($Overwrite) { $pyArgs += "--overwrite" }
     } else {
@@ -97,6 +106,7 @@ try {
     if (-not ($python | Where-Object { $_ -like "$okLine*" })) {
         throw "PySpark step did not print '$okLine'."
     }
+    if ($Action -eq "show") { return }
     $pyPrint = Get-Fingerprint $python "PySpark"
 
     if ($Action -eq "verify") {
