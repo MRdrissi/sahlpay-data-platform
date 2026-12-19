@@ -30,6 +30,7 @@ data/*
 # Fixtures de test versionnées
 !spark/batch/tests/fixtures/dataframes/*.jsonl
 !spark/batch/tests/fixtures/us07_reference.jsonl
+!spark/streaming/tests/fixtures/silver/transactions/*.jsonl
 *.parquet
 *.crc
 _SUCCESS

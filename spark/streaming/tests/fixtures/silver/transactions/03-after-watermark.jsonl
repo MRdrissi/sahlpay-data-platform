@@ -1,0 +1,2 @@
+{"tx_id":"TX-0000000104","type":"P2M","payer_wallet":"W-30104","payee_id":"M-002","device_id":"D-30104","city":"Casablanca","channel":"QR","status":"AUTHORIZED","amount_mad":500.00,"event_time":"2026-11-07T23:53:00Z"}
+{"tx_id":"TX-0000000112","type":"P2P","payer_wallet":"W-30112","payee_id":"W-30212","device_id":"D-30112","city":"Tanger","channel":"APP","status":"INITIATED","amount_mad":12.50,"event_time":"2026-11-08T00:31:00Z"}

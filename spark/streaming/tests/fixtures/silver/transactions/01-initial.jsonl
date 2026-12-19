@@ -1,0 +1,10 @@
+{"tx_id":"TX-0000000101","type":"P2M","payer_wallet":"W-30101","payee_id":"M-001","device_id":"D-30101","city":"Rabat","channel":"APP","status":"COMPLETED","amount_mad":49.99,"event_time":"2026-11-07T23:50:00Z"}
+{"tx_id":"TX-0000000102","type":"P2P","payer_wallet":"W-30102","payee_id":"W-30202","device_id":"D-30102","city":"Casablanca","channel":"USSD","status":"COMPLETED","amount_mad":150.00,"event_time":"2026-11-07T23:51:00Z"}
+{"tx_id":"TX-0000000103","type":"P2M","payer_wallet":"W-30103","payee_id":"M-999","device_id":"D-30103","city":"Fes","channel":"QR","status":"COMPLETED","amount_mad":2000.01,"event_time":"2026-11-07T23:52:00Z"}
+{"tx_id":"TX-0000000104","type":"P2M","payer_wallet":"W-30104","payee_id":"M-002","device_id":"D-30104","city":"Casablanca","channel":"QR","status":"AUTHORIZED","amount_mad":500.00,"event_time":"2026-11-07T23:53:00Z"}
+{"tx_id":"TX-0000000104","type":"P2M","payer_wallet":"W-30104","payee_id":"M-002","device_id":"D-30104","city":"Casablanca","channel":"QR","status":"COMPLETED","amount_mad":500.00,"event_time":"2026-11-07T23:54:00Z"}
+{"tx_id":"TX-0000000105","type":"P2M","payer_wallet":"W-30105","payee_id":"M-001","device_id":"D-30105","city":"Rabat","channel":"APP","status":"COMPLETED","amount_mad":null,"event_time":"2026-11-07T23:50:30Z"}
+{"tx_id":"TX-0000000106","type":"P2M","payer_wallet":"W-30106","payee_id":"M-002","device_id":"D-30106","city":"Casablanca","channel":"QR","status":"COMPLETED","amount_mad":0.00,"event_time":"2026-11-07T23:50:40Z"}
+{"tx_id":"TX-0000000107","type":"P2M","payer_wallet":"W-30107","payee_id":"M-003","device_id":"D-30107","city":"Fes","channel":"APP","status":"UNKNOWN","amount_mad":100.00,"event_time":"2026-11-07T23:50:50Z"}
+{"tx_id":"TX-0000000108","type":"P2M","payer_wallet":"W-30108","payee_id":"W-30208","device_id":"D-30108","city":"Rabat","channel":"APP","status":"COMPLETED","amount_mad":75.00,"event_time":"2026-11-07T23:51:10Z"}
+{"tx_id":"TX-0000000109","type":"P2P","payer_wallet":"W-30109","payee_id":"W-30209","device_id":"D-30109","city":"","channel":"USSD","status":"COMPLETED","amount_mad":60.00,"event_time":"2026-11-07T23:51:20Z"}
