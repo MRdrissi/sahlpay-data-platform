@@ -3,11 +3,11 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import DateTime, Numeric, String
+from sqlalchemy import DateTime, Float, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
-from app.domain import Transaction
+from app.domain import Merchant, Transaction
 
 
 class TransactionRecord(Base):
@@ -46,4 +46,31 @@ class TransactionRecord(Base):
             status=self.status,
             amount_mad=self.amount_mad,
             event_time=event_time,
+        )
+
+
+class MerchantRecord(Base):
+    """Merchant reference (MERCHANT_SCHEMA)."""
+
+    __tablename__ = "merchants"
+
+    merchant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    city: Mapped[str] = mapped_column(String(32))
+    category: Mapped[str] = mapped_column(String(32))
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
+
+    @classmethod
+    def from_domain(cls, merchant: Merchant) -> "MerchantRecord":
+        return cls(**merchant.model_dump())
+
+    def to_domain(self) -> Merchant:
+        return Merchant(
+            merchant_id=self.merchant_id,
+            name=self.name,
+            city=self.city,
+            category=self.category,
+            latitude=self.latitude,
+            longitude=self.longitude,
         )
