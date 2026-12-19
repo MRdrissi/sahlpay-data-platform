@@ -1,9 +1,11 @@
-# ST-25-01. Run from PowerShell with Docker Compose. Read-only input.
+# ST-25-01 / ST-25-02. The default task only reads the graph.
 [CmdletBinding()]
 param(
     [ValidateSet("fixture", "parquet")]
     [string] $Source = "fixture",
-    [string] $GraphPath
+    [string] $GraphPath,
+    [ValidateSet("load", "degrees")]
+    [string] $Task = "load"
 )
 
 $ErrorActionPreference = "Stop"
@@ -38,6 +40,9 @@ try {
         "--conf", "spark.sql.shuffle.partitions=4",
         "-i", "/home/spark/graph/graphx/us25_load_graph.scala"
     )
+    if ($Task -eq "degrees") {
+        $dockerArgs += @("-i", "/home/spark/graph/graphx/us25_degrees.scala")
+    }
     # A REPL can exit successfully even if a Scala statement failed.
     $lines = @(":quit" | & docker @dockerArgs | ForEach-Object {
         Write-Host $_
@@ -45,6 +50,9 @@ try {
     })
     if ($LASTEXITCODE -ne 0 -or $lines -notcontains "US-25 LOAD OK") {
         throw "GraphX load failed. Check the spark-shell output above."
+    }
+    if ($Task -eq "degrees" -and $lines -notcontains "US-25 DEGREES OK") {
+        throw "GraphX degrees or Parquet validation failed. Check the spark-shell output above."
     }
 }
 finally {
