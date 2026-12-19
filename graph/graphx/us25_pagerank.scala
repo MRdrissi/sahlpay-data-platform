@@ -103,4 +103,4 @@ object US25PageRank {
   }
 }
 
-US25PageRank.run(spark, us25Graph)
+if (!sys.env.get("US25_FULL").contains("1")) US25PageRank.run(spark, us25Graph)

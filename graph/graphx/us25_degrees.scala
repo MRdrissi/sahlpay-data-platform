@@ -82,4 +82,4 @@ object US25Degrees {
   }
 }
 
-US25Degrees.run(spark, us25Graph)
+if (!sys.env.get("US25_FULL").contains("1")) US25Degrees.run(spark, us25Graph)

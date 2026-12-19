@@ -87,4 +87,4 @@ object US25Components {
   }
 }
 
-US25Components.run(spark, us25Graph)
+if (!sys.env.get("US25_FULL").contains("1")) US25Components.run(spark, us25Graph)
