@@ -67,6 +67,7 @@ Le [guide d'infrastructure](docs/epics/epic-01/us-01-infrastructure.md) détaill
 | Kafka | `localhost:29092` depuis l'hôte ; `kafka:9092` depuis les conteneurs |
 | Backend API / Swagger UI | http://localhost:8000 / http://localhost:8000/docs |
 | PostgreSQL (backend) | `localhost:55432` depuis l'hôte ; `postgres:5432` depuis les conteneurs |
+| Dashboard Streamlit | http://localhost:8501 |
 
 Arrêt : `docker compose down` conserve les volumes ; `docker compose down -v` supprime aussi données Kafka/MinIO et cache Ivy. L'environnement local ne fournit ni haute disponibilité ni sauvegarde externe.
 

@@ -1,0 +1,89 @@
+"""ST-33-03 / ST-33-04: the app starts and its pages render, with
+streamlit.testing.v1.AppTest (no browser)."""
+
+from pathlib import Path
+
+from streamlit.testing.v1 import AppTest
+
+from data_access import LakeError
+
+
+TIMEOUT = 60
+APP = str(Path(__file__).resolve().parents[1] / "app.py")
+
+
+def page_text(at: AppTest) -> str:
+    parts = [m.value for m in at.markdown] + [c.value for c in at.caption]
+    parts += [str(getattr(e, "proto", "")) for e in at.get("html")]
+    return "\n".join(parts)
+
+
+def run(page: str | None = None) -> AppTest:
+    at = AppTest.from_file(APP, default_timeout=TIMEOUT).run()
+    if page:
+        at.switch_page(f"views/{page}.py").run()
+    assert not at.exception, [e.value for e in at.exception]
+    return at
+
+
+def test_app_starts_in_fixture_mode_on_kpi_page(app_env):
+    at = run()
+    text = page_text(at)
+    assert "SahlPay Analytics" in [t.value for t in at.title]
+    assert "fixtures locales" in text
+    assert "Activité par ville" in text
+    assert "Événements" in text and "Taux de rejet" in text
+    assert len(at.dataframe) == 1  # wallet sessions
+
+
+def test_kpi_sliding_view_and_city_filter(app_env):
+    at = run()
+    at.multiselect(key="kpi_cities").set_value(["Rabat"]).run()
+    at.segmented_control(key="kpi_view").set_value("kpi_city_sliding").run()
+    assert not at.exception
+    assert "1 ville(s)" in page_text(at)
+
+
+def test_kpi_without_city_shows_empty_state(app_env):
+    at = run()
+    at.multiselect(key="kpi_cities").set_value([]).run()
+    assert "Aucune ville sélectionnée" in page_text(at)
+
+
+def test_anomalies_page_shows_signals_and_subgraph(app_env):
+    at = run("anomalies")
+    text = page_text(at)
+    assert "Signaux à investiguer" in text
+    assert "Appareil partagé" in text and "Cycle de transferts" in text and "Collecteur" in text
+    table = at.dataframe[0].value
+    assert len(table) == 4
+    assert at.get("graphviz_chart")
+
+
+def test_anomaly_type_filter(app_env):
+    at = run("anomalies")
+    at.pills(key="anomaly_types").set_value(["collector"]).run()
+    assert list(at.dataframe[0].value["anomaly_type"]) == ["collector"]
+
+
+def test_empty_lake_shows_empty_states(tmp_path, monkeypatch, app_env):
+    monkeypatch.setenv("DASHBOARD_LAKE_ROOT", str(tmp_path))
+    assert "Aucun indicateur publié" in page_text(run())
+    assert "Aucune anomalie publiée" in page_text(run("anomalies"))
+
+
+def test_lake_error_shows_error_state(monkeypatch, app_env):
+    import data_access
+
+    def broken(self, *args, **kwargs):
+        raise LakeError("graph_analysis breaks the contract: missing column score")
+
+    monkeypatch.setattr(data_access.LakeReader, "anomalies", broken)
+    text = page_text(run("anomalies"))
+    assert "Lecture du lac impossible" in text
+    assert "missing column score" in text
+
+
+def test_simulator_without_backend_shows_error(app_env):
+    text = page_text(run("simulator"))
+    assert "Backend injoignable" in text

@@ -1,0 +1,8 @@
+.venv/
+tests/
+fixtures/lake/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+pytest.ini
+Dockerfile
