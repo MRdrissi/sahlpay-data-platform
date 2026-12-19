@@ -87,3 +87,9 @@ def test_lake_error_shows_error_state(monkeypatch, app_env):
 def test_simulator_without_backend_shows_error(app_env):
     text = page_text(run("simulator"))
     assert "Backend injoignable" in text
+
+
+def test_sidebar_lists_the_three_pages(app_env):
+    at = run("anomalies")
+    links = [link.proto.label for link in at.sidebar.get("page_link")]
+    assert links == ["Indicateurs", "Anomalies", "Simulateur"]

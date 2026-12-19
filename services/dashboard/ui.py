@@ -35,18 +35,127 @@ CITY_COLORS = [
 ]
 
 
-def icon(name: str, color: str = "#0f172a", size: int = 20) -> str:
-    """Lucide icon (assets/icons, ISC license) as an <img> data URI:
+def icon_uri(name: str, color: str = "#0f172a") -> str:
+    """Lucide icon (assets/icons, ISC license) recoloured, as a data URI:
     st.html sanitises inline <svg>, so the reference app's technique
     (recoloured SVG, base64) is reused."""
 
     svg = (ICONS_DIR / f"{name}.svg").read_text(encoding="utf-8")
     svg = svg.replace('stroke="currentColor"', f'stroke="{color}"')
-    data = base64.b64encode(svg.encode()).decode()
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def icon(name: str, color: str = "#0f172a", size: int = 20) -> str:
     return (
-        f'<img src="data:image/svg+xml;base64,{data}" width="{size}" '
+        f'<img src="{icon_uri(name, color)}" width="{size}" '
         f'height="{size}" alt="" style="flex-shrink:0">'
     )
+
+
+SIDEBAR_WIDTH = "13.5rem"
+RAIL_WIDTH = "3.75rem"
+SIDE_PAD = ".5rem"
+TOP_PAD = ".75rem"
+BRAND_HEIGHT = "2.5rem"
+BRAND_ICON = "2.25rem"
+EASE = ".3s cubic-bezier(.4, 0, .2, 1)"
+FADE = ".2s ease"
+
+
+def _nav_key(page) -> str:
+    return f"nav_{page.url_path or 'home'}"
+
+
+def sidebar(entries, current) -> None:
+    """Vertical navigation: one st.page_link per (page, Lucide icon).
+    The icon is drawn by CSS before the link label, since st.page_link
+    only takes emoji or Material icons. The current page (returned by
+    st.navigation) is highlighted in blue: Streamlit marks it only with
+    a generated class name."""
+
+    p = PALETTE
+    rules = []
+    for page, icon_name in entries:
+        key = f".st-key-{_nav_key(page)}"
+        active = page.url_path == current.url_path
+        color = p["primary"] if active else p["muted"]
+        rules.append(f"{key} a::before {{ background-image:url('{icon_uri(icon_name, color)}'); }}")
+        if active:
+            rules.append(
+                f"{key} a {{ background:{p['primary']}14; }}"
+                f"{key} a p {{ color:{p['primary']}; font-weight:600; }}"
+            )
+    # Streamlit collapses the sidebar by sliding it off screen; the only
+    # stable marker of that state is the "Expand sidebar" button. The
+    # slide is replaced by a width transition down to the icon rail.
+    collapsed = 'body:has([data-testid="stExpandSidebarButton"])'
+    expanded = 'body:not(:has([data-testid="stExpandSidebarButton"]))'
+    # One geometry for both states, so nothing moves on hide/show: the
+    # icons sit in a column centred on the rail (RAIL_WIDTH); expanding
+    # only widens the bar and fades the labels in.
+    st.html(f"""
+    <style>
+      [data-testid="stSidebarNav"], [data-testid="stLogoSpacer"] {{ display:none; }}
+      section[data-testid="stSidebar"] {{ background:{p['surface']};
+          border-right:1px solid {p['border']}; transform:none !important;
+          transition:width {EASE}, min-width {EASE}, max-width {EASE} !important; }}
+      /* fixed width, no resize handle */
+      section[data-testid="stSidebar"] > div:not([data-testid]) {{ display:none; }}
+      {expanded} section[data-testid="stSidebar"] {{ width:{SIDEBAR_WIDTH} !important;
+          min-width:{SIDEBAR_WIDTH} !important; max-width:{SIDEBAR_WIDTH} !important; }}
+      {collapsed} section[data-testid="stSidebar"] {{ width:{RAIL_WIDTH} !important;
+          min-width:{RAIL_WIDTH} !important; max-width:{RAIL_WIDTH} !important; }}
+      /* Streamlit reserves a scrollbar gutter on both edges (~10px each):
+         the short navigation never scrolls, so it is removed. */
+      [data-testid="stSidebarContent"] {{ scrollbar-gutter:auto !important; padding:0 !important;
+          width:100% !important; overflow-x:hidden !important; }}
+      [data-testid="stSidebarUserContent"] {{ padding:{TOP_PAD} {SIDE_PAD} 1rem !important;
+          margin:0 !important; width:100% !important; }}
+      [data-testid="stSidebarUserContent"] > div {{ width:100% !important; }}
+
+      /* collapse button, on the brand row, right side */
+      [data-testid="stSidebarHeader"] {{ position:absolute; top:0; right:0; z-index:2;
+          height:auto; padding:calc({TOP_PAD} + ({BRAND_HEIGHT} - 28px) / 2) .6rem 0 0; }}
+      /* expand button, on the brand row, centred on the rail */
+      {collapsed} [data-testid="stHeader"] {{ z-index:1000101; background:transparent; }}
+      {collapsed} [data-testid="stExpandSidebarButton"] {{ position:fixed; margin:0 !important;
+          top:calc({TOP_PAD} + ({BRAND_HEIGHT} - 28px) / 2);
+          left:calc(({RAIL_WIDTH} - 28px) / 2); z-index:1000100; }}
+
+      .sp-brand {{ display:flex; align-items:center; gap:.65rem; height:{BRAND_HEIGHT};
+                   margin:0 0 .75rem calc(({RAIL_WIDTH} - 2 * {SIDE_PAD} - {BRAND_ICON}) / 2);
+                   padding-right:3rem; overflow:hidden; transition:opacity {FADE}; }}
+      .sp-brand-icon {{ display:flex; align-items:center; justify-content:center; flex-shrink:0;
+                        width:{BRAND_ICON}; height:{BRAND_ICON}; border-radius:.6rem;
+                        background:{p['primary']}; }}
+      .sp-brand-text {{ display:flex; flex-direction:column; justify-content:center;
+                        min-width:0; line-height:1.05; white-space:nowrap; }}
+      .sp-brand-text b {{ font-size:1.35rem; font-weight:700; color:{p['text']}; }}
+      .sp-brand-text span {{ font-size:.75rem; color:{p['muted']}; letter-spacing:.02em; }}
+      {collapsed} .sp-brand {{ opacity:0; pointer-events:none; }}
+
+      [class*="st-key-nav_"], [class*="st-key-nav_"] [data-testid="stElementContainer"],
+      [class*="st-key-nav_"] [data-testid="stPageLink"],
+      [class*="st-key-nav_"] [data-testid="stPageLink"] > div {{ width:100% !important; }}
+      [class*="st-key-nav_"] a {{ display:flex; align-items:center; gap:.65rem; width:100%;
+          overflow:hidden; border-radius:.5rem;
+          padding:.5rem calc(({RAIL_WIDTH} - 2 * {SIDE_PAD} - 20px) / 2); }}
+      [class*="st-key-nav_"] a::before {{ content:""; width:20px; height:20px; flex-shrink:0;
+          background-size:contain; background-repeat:no-repeat; }}
+      [class*="st-key-nav_"] a p {{ font-size:.95rem; color:{p['text']}; white-space:nowrap;
+          transition:opacity {FADE}; }}
+      {collapsed} [class*="st-key-nav_"] a p {{ opacity:0; }}
+      {''.join(rules)}
+    </style>
+    """)
+    with st.sidebar:
+        st.html(
+            f'<div class="sp-brand"><span class="sp-brand-icon">{icon("wallet", "#ffffff", 20)}</span>'
+            '<span class="sp-brand-text"><b>SahlPay</b><span>Analytics</span></span></div>'
+        )
+        for page, _ in entries:
+            with st.container(key=_nav_key(page)):
+                st.page_link(page, label=page.title)
 
 
 def apply_theme() -> None:
