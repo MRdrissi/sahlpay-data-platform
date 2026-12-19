@@ -28,6 +28,10 @@ Measurement protocol (US-13, ``spark/batch/us13_benchmark.py``)
 4. Same cache policy: vertices and edges cached and counted before timing.
 5. ``WARMUP_RUNS`` unmeasured run(s), then ``REPETITIONS`` timed runs ending
    with a Spark action. The reported statistic is the median.
+6. Same outputs: each engine writes its results to ``result_path(engine, algorithm)``
+   with the columns of ``RESULT_COLUMNS`` and one timing row per measured run to
+   ``timings_path(engine)`` (``TIMING_DDL``). Component ids are normalised to
+   the smallest ``vid`` of the component, the GraphX convention.
 """
 
 from pyspark.sql import DataFrame, functions as F
@@ -49,10 +53,11 @@ VERTEX_COLUMNS = [field.name for field in VERTEX_SCHEMA]
 EDGE_COLUMNS = [field.name for field in EDGE_SCHEMA]
 
 __all__ = [
-    "BENCHMARK_RESOURCES", "EDGE_COLUMNS", "HOPS", "PAGERANK_TOLERANCE", "REPETITIONS",
-    "SAMPLE_MODULO", "SEED_IDS", "SUBGRAPH_EDGES", "SUBGRAPH_ROOT", "SUBGRAPH_VERTICES",
+    "ALGORITHMS", "BENCHMARK_RESOURCES", "COMPARISON_ROOT", "EDGE_COLUMNS", "ENGINES",
+    "HOPS", "PAGERANK_TOLERANCE", "REPETITIONS", "RESULT_COLUMNS", "SAMPLE_MODULO",
+    "SEED_IDS", "SUBGRAPH_EDGES", "SUBGRAPH_ROOT", "SUBGRAPH_VERTICES", "TIMING_DDL",
     "VERTEX_COLUMNS", "WARMUP_RUNS", "extract_subgraph", "fingerprint", "fingerprint_line",
-    "neighbourhood",
+    "neighbourhood", "result_path", "timings_path",
 ]
 
 
@@ -136,3 +141,32 @@ def fingerprint_line(values: dict) -> str:
         f"US-26 FINGERPRINT vertices={values['vertices']} edges={values['edges']} "
         f"vertex_sha={values['vertex_sha']} edge_sha={values['edge_sha']}"
     )
+
+
+# Common export layout for ST-26-02 (GraphFrames) and ST-26-03 (GraphX).
+COMPARISON_ROOT = "s3a://lake/gold/graph_comparison/"
+ENGINES = ("graphframes", "graphx")
+ALGORITHMS = ("degrees", "components", "pagerank")
+RESULT_COLUMNS = {
+    "degrees": ("id", "vid", "vertex_type", "in_degree", "out_degree", "degree"),
+    "components": ("id", "vid", "vertex_type", "component_id", "component_size"),
+    "pagerank": ("id", "vid", "vertex_type", "pagerank"),
+}
+TIMING_DDL = (
+    "engine STRING, algorithm STRING, repetition INT, seconds DOUBLE, "
+    "vertices BIGINT, edges BIGINT, application_id STRING"
+)
+
+
+def result_path(engine: str, algorithm: str, root: str = COMPARISON_ROOT) -> str:
+    """s3a://lake/gold/graph_comparison/<engine>/<algorithm>/"""
+    if engine not in ENGINES or algorithm not in ALGORITHMS:
+        raise ValueError(f"Unknown engine or algorithm: {engine}, {algorithm}")
+    return f"{root.rstrip('/')}/{engine}/{algorithm}/"
+
+
+def timings_path(engine: str, root: str = COMPARISON_ROOT) -> str:
+    """s3a://lake/gold/graph_comparison/timings/<engine>/"""
+    if engine not in ENGINES:
+        raise ValueError(f"Unknown engine: {engine}")
+    return f"{root.rstrip('/')}/timings/{engine}/"

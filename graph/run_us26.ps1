@@ -2,10 +2,14 @@
 #   check   : extract from s3a://lake/silver/graph/ and print the fingerprint, no writes
 #   publish : write s3a://lake/gold/graph_comparison/subgraph/ (refused if it exists)
 #   verify  : fingerprint of the published Parquet in PySpark AND in Scala, then compare
+# ST-26-02.
+#   graphframes : time GraphFrames on the subgraph and export results and timings
+#                 (-Overwrite to measure again)
 [CmdletBinding()]
 param(
-    [ValidateSet("check", "publish", "verify")]
-    [string] $Action = "check"
+    [ValidateSet("check", "publish", "verify", "graphframes")]
+    [string] $Action = "check",
+    [switch] $Overwrite
 )
 
 $ErrorActionPreference = "Stop"
@@ -50,9 +54,15 @@ function Get-Fingerprint([string[]] $Lines, [string] $Side) {
 
 Push-Location $repo
 try {
-    $python = Invoke-Driver "/opt/spark/bin/spark-submit" @(
-        "/home/spark/graph/graphframes/run_us26_subgraph.py", "--action", $Action.ToLowerInvariant()
-    ) ""
+    if ($Action -eq "graphframes") {
+        $pyArgs = @("/home/spark/graph/graphframes/run_us26_graphframes.py")
+        if ($Overwrite) { $pyArgs += "--overwrite" }
+    } else {
+        $pyArgs = @(
+            "/home/spark/graph/graphframes/run_us26_subgraph.py", "--action", $Action.ToLowerInvariant()
+        )
+    }
+    $python = Invoke-Driver "/opt/spark/bin/spark-submit" $pyArgs ""
     $okLine = "US-26 $($Action.ToUpperInvariant()) OK"
     if (-not ($python | Where-Object { $_ -like "$okLine*" })) {
         throw "PySpark step did not print '$okLine'."
