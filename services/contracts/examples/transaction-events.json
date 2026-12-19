@@ -1,0 +1,86 @@
+[
+  {
+    "tx_id": "TX-0A1B2C3D4E5F60718293A4B5C6D7E8F9",
+    "type": "P2M",
+    "payer_wallet": "W-10001",
+    "payee_id": "M-001",
+    "device_id": "D-10001",
+    "city": "Rabat",
+    "channel": "APP",
+    "status": "INITIATED",
+    "amount_mad": 125.5,
+    "event_time": "2026-12-19T10:00:00Z"
+  },
+  {
+    "tx_id": "TX-0A1B2C3D4E5F60718293A4B5C6D7E8F9",
+    "type": "P2M",
+    "payer_wallet": "W-10001",
+    "payee_id": "M-001",
+    "device_id": "D-10001",
+    "city": "Rabat",
+    "channel": "APP",
+    "status": "AUTHORIZED",
+    "amount_mad": 125.5,
+    "event_time": "2026-12-19T10:00:02Z"
+  },
+  {
+    "tx_id": "TX-0A1B2C3D4E5F60718293A4B5C6D7E8F9",
+    "type": "P2M",
+    "payer_wallet": "W-10001",
+    "payee_id": "M-001",
+    "device_id": "D-10001",
+    "city": "Rabat",
+    "channel": "APP",
+    "status": "COMPLETED",
+    "amount_mad": 125.5,
+    "event_time": "2026-12-19T10:00:05Z"
+  },
+  {
+    "tx_id": "TX-0A1B2C3D4E5F60718293A4B5C6D7E8F9",
+    "type": "P2M",
+    "payer_wallet": "W-10001",
+    "payee_id": "M-001",
+    "device_id": "D-10001",
+    "city": "Rabat",
+    "channel": "APP",
+    "status": "REVERSED",
+    "amount_mad": 125.5,
+    "event_time": "2026-12-19T11:30:00Z"
+  },
+  {
+    "tx_id": "TX-1B2C3D4E5F60718293A4B5C6D7E8F90A",
+    "type": "P2P",
+    "payer_wallet": "W-10002",
+    "payee_id": "W-10003",
+    "device_id": "D-10002",
+    "city": "Casablanca",
+    "channel": "USSD",
+    "status": "INITIATED",
+    "amount_mad": 300,
+    "event_time": "2026-12-19T10:05:00Z"
+  },
+  {
+    "tx_id": "TX-1B2C3D4E5F60718293A4B5C6D7E8F90A",
+    "type": "P2P",
+    "payer_wallet": "W-10002",
+    "payee_id": "W-10003",
+    "device_id": "D-10002",
+    "city": "Casablanca",
+    "channel": "USSD",
+    "status": "REJECTED",
+    "amount_mad": 300,
+    "event_time": "2026-12-19T10:05:01Z"
+  },
+  {
+    "tx_id": "TX-2C3D4E5F60718293A4B5C6D7E8F90A1B",
+    "type": "P2M",
+    "payer_wallet": "W-88001",
+    "payee_id": "M-042",
+    "device_id": "D-FRAUD-SHARED-000",
+    "city": "Marrakech",
+    "channel": "QR",
+    "status": "INITIATED",
+    "amount_mad": 4999.99,
+    "event_time": "2026-12-19T10:10:00Z"
+  }
+]

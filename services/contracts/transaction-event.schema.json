@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sahlpay.ma/contracts/transaction-event.schema.json",
+  "title": "TransactionEvent",
+  "description": "Value of a message of the Kafka topic `transactions` (key: tx_id, UTF-8). One event per status change. Fields, names and formats follow TRANSACTION_SCHEMA (spark/batch/dataframe_loader.py) and the producer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tx_id",
+    "type",
+    "payer_wallet",
+    "payee_id",
+    "device_id",
+    "city",
+    "channel",
+    "status",
+    "amount_mad",
+    "event_time"
+  ],
+  "properties": {
+    "tx_id": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Transaction id, identical for every status of a payment; also the Kafka message key."
+    },
+    "type": {
+      "enum": ["P2P", "P2M"]
+    },
+    "payer_wallet": {
+      "type": "string",
+      "pattern": "^W-.+"
+    },
+    "payee_id": {
+      "type": "string",
+      "pattern": "^[MW]-.+",
+      "description": "M- for P2M (merchant), W- for P2P (wallet)."
+    },
+    "device_id": {
+      "type": "string",
+      "pattern": "^D-.+"
+    },
+    "city": {
+      "enum": [
+        "Casablanca",
+        "Rabat",
+        "Marrakech",
+        "Tanger",
+        "Fes",
+        "Meknes",
+        "Agadir",
+        "Oujda",
+        "Kenitra",
+        "Tetouan"
+      ]
+    },
+    "channel": {
+      "enum": ["APP", "USSD", "QR"]
+    },
+    "status": {
+      "enum": ["INITIATED", "AUTHORIZED", "COMPLETED", "REJECTED", "REVERSED"]
+    },
+    "amount_mad": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "JSON number with at most two decimals (DecimalType(18, 2) in Spark). The two-decimal rule is enforced by the backend model: multipleOf is unreliable on binary floats."
+    },
+    "event_time": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+      "description": "UTC, second precision: yyyy-MM-dd'T'HH:mm:ssXXX in Spark."
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"type": {"const": "P2M"}}},
+      "then": {"properties": {"payee_id": {"pattern": "^M-.+"}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "P2P"}}},
+      "then": {"properties": {"payee_id": {"pattern": "^W-.+"}}}
+    }
+  ]
+}

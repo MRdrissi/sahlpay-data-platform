@@ -1,0 +1,849 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SahlPay Backend",
+    "description": "Transactions and merchants API. Each status change is published to the Kafka topic `transactions`.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/transactions": {
+      "post": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Create a transaction (status INITIATED)",
+        "operationId": "create_transaction_transactions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransactionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Business rule violated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transactions/{tx_id}": {
+      "get": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Get the current state of a transaction",
+        "operationId": "get_transaction_transactions__tx_id__get",
+        "parameters": [
+          {
+            "name": "tx_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tx Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transactions/{tx_id}/status": {
+      "post": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Change the status of a transaction",
+        "operationId": "change_status_transactions__tx_id__status_post",
+        "parameters": [
+          {
+            "name": "tx_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tx Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/merchants": {
+      "get": {
+        "tags": [
+          "merchants"
+        ],
+        "summary": "List merchants (paginated)",
+        "operationId": "list_merchants_merchants_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "merchants"
+        ],
+        "summary": "Create a merchant",
+        "operationId": "create_merchant_merchants_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Merchant"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Merchant"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/merchants/export": {
+      "get": {
+        "tags": [
+          "merchants"
+        ],
+        "summary": "Export the reference in the merchants.json format",
+        "operationId": "export_merchants_merchants_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Merchant"
+                  },
+                  "type": "array",
+                  "title": "Response Export Merchants Merchants Export Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/merchants/{merchant_id}": {
+      "get": {
+        "tags": [
+          "merchants"
+        ],
+        "summary": "Get a merchant",
+        "operationId": "get_merchant_merchants__merchant_id__get",
+        "parameters": [
+          {
+            "name": "merchant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Merchant Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Merchant"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "merchants"
+        ],
+        "summary": "Update a merchant",
+        "operationId": "update_merchant_merchants__merchant_id__put",
+        "parameters": [
+          {
+            "name": "merchant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Merchant Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Merchant"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Channel": {
+        "type": "string",
+        "enum": [
+          "APP",
+          "USSD",
+          "QR"
+        ],
+        "title": "Channel"
+      },
+      "City": {
+        "type": "string",
+        "enum": [
+          "Casablanca",
+          "Rabat",
+          "Marrakech",
+          "Tanger",
+          "Fes",
+          "Meknes",
+          "Agadir",
+          "Oujda",
+          "Kenitra",
+          "Tetouan"
+        ],
+        "title": "City"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse",
+        "description": "Body of 400, 404 and 409 errors (FastAPI HTTPException).",
+        "examples": [
+          {
+            "detail": "Transaction not found"
+          }
+        ]
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Merchant": {
+        "properties": {
+          "merchant_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Merchant Id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "category": {
+            "$ref": "#/components/schemas/MerchantCategory"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "merchant_id",
+          "name",
+          "city",
+          "category",
+          "latitude",
+          "longitude"
+        ],
+        "title": "Merchant",
+        "description": "One entry of the merchant reference.",
+        "examples": [
+          {
+            "category": "epicerie",
+            "city": "Rabat",
+            "latitude": 34.0209,
+            "longitude": -6.8416,
+            "merchant_id": "M-001",
+            "name": "Merchant 001"
+          }
+        ]
+      },
+      "MerchantCategory": {
+        "type": "string",
+        "enum": [
+          "epicerie",
+          "carburant",
+          "telecom",
+          "restauration",
+          "pharmacie",
+          "e-commerce"
+        ],
+        "title": "MerchantCategory"
+      },
+      "MerchantPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Merchant"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "MerchantPage",
+        "description": "One page of merchants, ordered by merchant_id."
+      },
+      "MerchantUpdate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "category": {
+            "$ref": "#/components/schemas/MerchantCategory"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "city",
+          "category",
+          "latitude",
+          "longitude"
+        ],
+        "title": "MerchantUpdate",
+        "description": "Full replacement of a merchant; merchant_id comes from the path.",
+        "examples": [
+          {
+            "category": "pharmacie",
+            "city": "Rabat",
+            "latitude": 34.0209,
+            "longitude": -6.8416,
+            "name": "Merchant 001"
+          }
+        ]
+      },
+      "StatusChange": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/TransactionStatus"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StatusChange",
+        "description": "Target status; refused with 409 if the state machine forbids it.",
+        "examples": [
+          {
+            "status": "AUTHORIZED"
+          }
+        ]
+      },
+      "Transaction": {
+        "properties": {
+          "tx_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Tx Id"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "payer_wallet": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Payer Wallet"
+          },
+          "payee_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Payee Id"
+          },
+          "device_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Device Id"
+          },
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/Channel"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TransactionStatus"
+          },
+          "amount_mad": {
+            "type": "number",
+            "title": "Amount Mad"
+          },
+          "event_time": {
+            "type": "string",
+            "title": "Event Time"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tx_id",
+          "type",
+          "payer_wallet",
+          "payee_id",
+          "device_id",
+          "city",
+          "channel",
+          "status",
+          "amount_mad",
+          "event_time"
+        ],
+        "title": "Transaction",
+        "description": "One state of a payment, as stored and published.",
+        "examples": [
+          {
+            "amount_mad": 125.5,
+            "channel": "APP",
+            "city": "Rabat",
+            "device_id": "D-10001",
+            "event_time": "2026-12-19T10:00:00Z",
+            "payee_id": "M-001",
+            "payer_wallet": "W-10001",
+            "status": "INITIATED",
+            "tx_id": "TX-3F2A9C1E7B5D4A60B8E1C2D3F4A5B6C7",
+            "type": "P2M"
+          }
+        ]
+      },
+      "TransactionCreate": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "payer_wallet": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Payer Wallet"
+          },
+          "payee_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Payee Id"
+          },
+          "device_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Device Id"
+          },
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/Channel"
+          },
+          "amount_mad": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount Mad"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "payer_wallet",
+          "payee_id",
+          "device_id",
+          "city",
+          "channel",
+          "amount_mad"
+        ],
+        "title": "TransactionCreate",
+        "description": "New payment. The server sets tx_id, status (INITIATED) and\nevent_time. The P2M/P2P payee rule is checked by the service (400).",
+        "examples": [
+          {
+            "amount_mad": 125.5,
+            "channel": "APP",
+            "city": "Rabat",
+            "device_id": "D-10001",
+            "payee_id": "M-001",
+            "payer_wallet": "W-10001",
+            "type": "P2M"
+          }
+        ]
+      },
+      "TransactionStatus": {
+        "type": "string",
+        "enum": [
+          "INITIATED",
+          "AUTHORIZED",
+          "COMPLETED",
+          "REJECTED",
+          "REVERSED"
+        ],
+        "title": "TransactionStatus"
+      },
+      "TransactionType": {
+        "type": "string",
+        "enum": [
+          "P2P",
+          "P2M"
+        ],
+        "title": "TransactionType"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}
