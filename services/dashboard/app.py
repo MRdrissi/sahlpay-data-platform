@@ -7,7 +7,7 @@ anomalies (US-33).
 import streamlit as st
 
 import store
-from ui import app_header, apply_theme, sidebar
+from ui import apply_theme, page_header, sidebar
 
 
 st.set_page_config(
@@ -17,14 +17,21 @@ st.set_page_config(
 )
 apply_theme()
 
-# (page, Lucide icon of the sidebar link)
+# (page, Lucide icon of the sidebar link and of the page title)
 entries = [
     (st.Page("views/kpi.py", title="Indicateurs", url_path="kpi", default=True), "chart-line"),
     (st.Page("views/anomalies.py", title="Anomalies", url_path="anomalies"), "network"),
     (st.Page("views/simulator.py", title="Simulateur", url_path="simulateur"), "send"),
 ]
+# Title shown at the top of each page, keyed by url_path ("" = default page).
+HEADINGS = {
+    "": "Suivre l'activité des paiements par ville",
+    "anomalies": "Signaux de fraude détectés par le graphe",
+    "simulateur": "Simuler des paiements via le backend",
+}
 page = st.navigation([page for page, _ in entries], position="hidden")
 sidebar(entries, page)
 
-app_header(store.source_label())
+icons = {p.url_path: icon_name for p, icon_name in entries}
+page_header(HEADINGS[page.url_path], icons[page.url_path], store.source_label())
 page.run()

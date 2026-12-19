@@ -6,7 +6,7 @@ import streamlit as st
 
 from backend_client import BackendClient, BackendError
 from contracts import CHANNELS, CITIES, TRANSACTION_STATUSES, TRANSACTION_TYPES
-from ui import PALETTE, section, state
+from ui import section, state
 
 
 STATUS_COLOR = {
@@ -132,7 +132,6 @@ def session_transactions() -> None:
             )
 
 
-section("Simuler des paiements via le backend", "send", PALETTE["primary"])
 st.caption(
     "Chaque création ou changement de statut est enregistré dans PostgreSQL puis "
     "publié dans Kafka. Les règles (préfixes, transitions) sont vérifiées par le backend : "

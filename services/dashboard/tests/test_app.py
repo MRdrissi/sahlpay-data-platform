@@ -29,9 +29,8 @@ def run(page: str | None = None) -> AppTest:
 def test_app_starts_in_fixture_mode_on_kpi_page(app_env):
     at = run()
     text = page_text(at)
-    assert "SahlPay Analytics" in [t.value for t in at.title]
     assert "fixtures locales" in text
-    assert "Activité par ville" in text
+    assert "activité des paiements par ville" in text
     assert "Événements" in text and "Taux de rejet" in text
     assert len(at.dataframe) == 1  # wallet sessions
 

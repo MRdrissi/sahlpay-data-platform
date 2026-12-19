@@ -163,8 +163,9 @@ def apply_theme() -> None:
     st.html(f"""
     <style>
       [data-testid="stMainBlockContainer"] {{ padding-top: 2rem; max-width: 1280px; }}
-      .st-key-app_title h1 {{ font-size: 32px; margin-bottom: 0; }}
-      .st-key-app_title [data-testid="stCaptionContainer"] p {{ font-size: 18px; }}
+      .st-key-page_header {{ margin-bottom:1.25rem; }}
+      .sp-page-title {{ display:flex; align-items:center; gap:.6rem; margin:0;
+                        font-size:1.5rem; font-weight:700; color:{p['text']}; line-height:1.3; }}
       .sp-section {{ display:flex; align-items:center; gap:.5rem; margin:.25rem 0 .5rem;
                      font-size:1.15rem; font-weight:600; color:{p['text']}; }}
       .sp-card {{ border:1px solid {p['border']}; border-radius:.75rem; padding:1rem 1.1rem;
@@ -185,11 +186,12 @@ def apply_theme() -> None:
     """)
 
 
-def app_header(source_label: str) -> None:
-    with st.container(key="app_title", horizontal=True, vertical_alignment="center"):
+def page_header(title: str, icon_name: str, source_label: str) -> None:
+    """Page title with its icon, and the data source on the same row."""
+    with st.container(key="page_header", horizontal=True, vertical_alignment="center"):
         with st.container():
-            st.title("SahlPay Analytics", anchor=False)
-            st.caption("Suivez l'activité des paiements, repérez les signaux à investiguer.")
+            st.html(f'<div class="sp-page-title">{icon(icon_name, PALETTE["primary"], 24)}'
+                    f"{escape(title)}</div>")
         with st.container(width="content"):
             st.html(
                 f'<span class="sp-source">{icon("database", PALETTE["muted"], 15)}'

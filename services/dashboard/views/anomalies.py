@@ -77,7 +77,6 @@ def detail(row: pd.Series) -> None:
         )
 
 
-section("Signaux de fraude détectés par le graphe", "network")
 state(
     "signal", "Signaux à investiguer",
     "Chaque ligne est un motif inhabituel repéré par des règles simples, "

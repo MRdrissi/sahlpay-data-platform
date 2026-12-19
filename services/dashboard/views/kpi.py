@@ -142,8 +142,6 @@ def live_panels(table_name: str, cities: list[str], hours: int) -> None:
     )
 
 
-section("Activité par ville", "chart-line")
-
 controls = st.columns([3, 4, 2], vertical_alignment="bottom")
 view = controls[0].segmented_control(
     "Fenêtres", list(VIEWS), format_func=VIEWS.get,
