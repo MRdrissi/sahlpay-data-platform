@@ -50,7 +50,7 @@ Git, Docker Desktop/Compose v2 avec conteneurs Linux (WSL 2 sous Windows), 16 Go
 git clone https://github.com/MRdrissi/sahlpay-data-platform.git
 cd sahlpay-data-platform
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
-# Renseigner MINIO_ROOT_USER et MINIO_ROOT_PASSWORD dans .env.
+# Renseigner MINIO_ROOT_USER, MINIO_ROOT_PASSWORD et POSTGRES_PASSWORD dans .env.
 docker compose config --quiet
 docker compose up -d --build
 docker compose ps
@@ -65,6 +65,8 @@ Le [guide d'infrastructure](docs/epics/epic-01/us-01-infrastructure.md) détaill
 | MinIO API / Console | http://localhost:9000 / http://localhost:9001 |
 | JupyterLab | http://localhost:8888 ; jeton : `docker compose logs jupyter` |
 | Kafka | `localhost:29092` depuis l'hôte ; `kafka:9092` depuis les conteneurs |
+| Backend API / Swagger UI | http://localhost:8000 / http://localhost:8000/docs |
+| PostgreSQL (backend) | `localhost:55432` depuis l'hôte ; `postgres:5432` depuis les conteneurs |
 
 Arrêt : `docker compose down` conserve les volumes ; `docker compose down -v` supprime aussi données Kafka/MinIO et cache Ivy. L'environnement local ne fournit ni haute disponibilité ni sauvegarde externe.
 
@@ -90,7 +92,7 @@ sahlpay-data-platform/
 │   ├── conventions/           # documentation et collaboration Git
 │   ├── epics/                 # bilans des epics et guides des User Stories
 │   └── screenshots/           # preuves classées par epic et User Story
-├── services/                  # microservices et tableau de bord (bonus)
+├── services/                  # backend FastAPI, contrats et tableau de bord (EPIC-07)
 ├── .gitattributes
 ├── .gitignore
 └── README.md
