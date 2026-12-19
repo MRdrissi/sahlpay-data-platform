@@ -1,16 +1,16 @@
 """Transactions routes."""
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, status
+from sqlalchemy.orm import Session
 
+from app.api.deps import get_publisher, get_session
 from app.api.schemas import StatusChange, TransactionCreate, error_responses
 from app.domain.models import Transaction
+from app.events import EventPublisher
+from app.services import transactions as service
 
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
-
-
-def _not_implemented():
-    raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "Not implemented")
 
 
 @router.post(
@@ -19,8 +19,12 @@ def _not_implemented():
     responses=error_responses(400),
     summary="Create a transaction (status INITIATED)",
 )
-def create_transaction(body: TransactionCreate) -> Transaction:
-    _not_implemented()
+def create_transaction(
+        body: TransactionCreate,
+        session: Session = Depends(get_session),
+        publisher: EventPublisher = Depends(get_publisher),
+) -> Transaction:
+    return service.create_transaction(session, publisher, body)
 
 
 @router.get(
@@ -28,8 +32,11 @@ def create_transaction(body: TransactionCreate) -> Transaction:
     responses=error_responses(404),
     summary="Get the current state of a transaction",
 )
-def get_transaction(tx_id: str) -> Transaction:
-    _not_implemented()
+def get_transaction(
+        tx_id: str,
+        session: Session = Depends(get_session),
+) -> Transaction:
+    return service.get_transaction(session, tx_id)
 
 
 @router.post(
@@ -37,5 +44,10 @@ def get_transaction(tx_id: str) -> Transaction:
     responses=error_responses(404, 409),
     summary="Change the status of a transaction",
 )
-def change_status(tx_id: str, body: StatusChange) -> Transaction:
-    _not_implemented()
+def change_status(
+        tx_id: str,
+        body: StatusChange,
+        session: Session = Depends(get_session),
+        publisher: EventPublisher = Depends(get_publisher),
+) -> Transaction:
+    return service.change_status(session, publisher, tx_id, body.status)
