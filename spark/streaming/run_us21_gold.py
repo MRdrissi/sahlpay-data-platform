@@ -11,6 +11,7 @@ table and checkpoint (ST-21-01). Run it while the Silver stream
 """
 
 import argparse
+import os
 import time
 
 from pyspark.sql import DataFrame, SparkSession
@@ -116,6 +117,31 @@ def delta_version(spark: SparkSession, path: str) -> int:
     return history.agg({"version": "max"}).first()[0]
 
 
+def build_spark(app_name: str) -> SparkSession:
+    """Spark session able to read Silver and write Gold on MinIO.
+
+    The MinIO credentials come from the Jupyter environment,
+    as in run_silver_stream.py.
+    """
+
+    spark = (
+        SparkSession.builder
+        .appName(app_name)
+        .config("spark.hadoop.fs.s3a.access.key", os.environ["MINIO_ROOT_USER"])
+        .config(
+            "spark.hadoop.fs.s3a.secret.key", os.environ["MINIO_ROOT_PASSWORD"]
+        )
+        .config("spark.sql.session.timeZone", "UTC")
+        # Stateful windows: fixed before the first start, then
+        # stored in each checkpoint.
+        .config("spark.sql.shuffle.partitions", "4")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("WARN")
+
+    return spark
+
+
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -136,16 +162,7 @@ def parse_args():
 def main():
     args = parse_args()
 
-    spark = (
-        SparkSession.builder
-        .appName("SahlPay-US21-Gold")
-        .config("spark.sql.session.timeZone", "UTC")
-        # Stateful windows: fixed before the first start, then
-        # stored in each checkpoint.
-        .config("spark.sql.shuffle.partitions", "4")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("WARN")
+    spark = build_spark("SahlPay-US21-Gold")
 
     queries = start_gold_queries(
         read_silver_stream(spark),
