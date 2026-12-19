@@ -1,10 +1,10 @@
-# ST-25-01 / ST-25-02. The default task only reads the graph.
+# ST-25-01 to ST-25-03. The default task only reads the graph.
 [CmdletBinding()]
 param(
     [ValidateSet("fixture", "parquet")]
     [string] $Source = "fixture",
     [string] $GraphPath,
-    [ValidateSet("load", "degrees")]
+    [ValidateSet("load", "degrees", "components")]
     [string] $Task = "load"
 )
 
@@ -40,8 +40,9 @@ try {
         "--conf", "spark.sql.shuffle.partitions=4",
         "-i", "/home/spark/graph/graphx/us25_load_graph.scala"
     )
-    if ($Task -eq "degrees") {
-        $dockerArgs += @("-i", "/home/spark/graph/graphx/us25_degrees.scala")
+    $taskName = $Task.ToLowerInvariant()
+    if ($taskName -ne "load") {
+        $dockerArgs += @("-i", "/home/spark/graph/graphx/us25_${taskName}.scala")
     }
     # A REPL can exit successfully even if a Scala statement failed.
     $lines = @(":quit" | & docker @dockerArgs | ForEach-Object {
@@ -51,8 +52,8 @@ try {
     if ($LASTEXITCODE -ne 0 -or $lines -notcontains "US-25 LOAD OK") {
         throw "GraphX load failed. Check the spark-shell output above."
     }
-    if ($Task -eq "degrees" -and $lines -notcontains "US-25 DEGREES OK") {
-        throw "GraphX degrees or Parquet validation failed. Check the spark-shell output above."
+    if ($taskName -ne "load" -and $lines -notcontains "US-25 $($taskName.ToUpperInvariant()) OK") {
+        throw "GraphX $taskName or Parquet validation failed. Check the spark-shell output above."
     }
 }
 finally {
