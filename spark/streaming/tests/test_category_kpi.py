@@ -10,6 +10,7 @@ from pyspark.sql import SparkSession
 from spark.streaming.category_kpi import (
     KPI_CITY_CATEGORY_SCHEMA,
     aggregate_city_category,
+    aggregate_city_category_sliding,
 )
 from spark.streaming.silver_contract import SILVER_CLEAN_SCHEMA
 
@@ -70,6 +71,20 @@ class CityCategoryKpiTest(unittest.TestCase):
             ("08:10", "Rabat", "epicerie"): (1, Decimal("40.00"), 0, Decimal("0.00")),
             ("08:00", "Casablanca", "epicerie"): (1, Decimal("20.00"), 0, Decimal("0.00")),
         })
+
+    def test_sliding_windows_every_five_minutes(self):
+        silver = self.spark.createDataFrame(EVENTS, SILVER_CLEAN_SCHEMA)
+        rows = {
+            (r.window_start.strftime("%H:%M"), r.city, r.merchant_category): r.event_count
+            for r in aggregate_city_category_sliding(silver).collect()
+        }
+        # 08:01 and 08:04 Rabat epicerie: windows 07:55-08:05 and 08:00-08:10.
+        self.assertEqual(rows[("07:55", "Rabat", "epicerie")], 2)
+        self.assertEqual(rows[("08:00", "Rabat", "epicerie")], 2)
+        # 08:12: windows 08:05-08:15 and 08:10-08:20.
+        self.assertEqual(rows[("08:05", "Rabat", "epicerie")], 1)
+        self.assertEqual(rows[("08:10", "Rabat", "epicerie")], 1)
+        self.assertNotIn(("07:55", "Rabat", None), rows)
 
     def test_streaming_plan_is_append_compatible(self):
         folder = tempfile.mkdtemp()

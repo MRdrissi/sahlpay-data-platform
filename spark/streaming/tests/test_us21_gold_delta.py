@@ -248,10 +248,10 @@ class TestUS21GoldDelta(unittest.TestCase):
 
         self.assertEqual(
             names, ["kpi_city_10min", "kpi_city_sliding", "wallet_sessions",
-                    "kpi_city_category_10min"]
+                    "kpi_city_category_10min", "kpi_city_category_sliding"]
         )
-        self.assertEqual(len({t.path for t in GOLD_TABLES}), 4)
-        self.assertEqual(len({t.checkpoint_path for t in GOLD_TABLES}), 4)
+        self.assertEqual(len({t.path for t in GOLD_TABLES}), 5)
+        self.assertEqual(len({t.checkpoint_path for t in GOLD_TABLES}), 5)
 
         for table in GOLD_TABLES:
             self.assertTrue(table.path.startswith(GOLD_ROOT))

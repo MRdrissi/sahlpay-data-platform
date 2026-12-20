@@ -1,6 +1,7 @@
 """Indicateurs (streaming): Gold KPIs by city (tumbling and sliding), by city
 and merchant category, and wallet sessions."""
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -8,24 +9,42 @@ import streamlit as st
 
 import charts
 import store
-from contracts import (CITIES, KPI_CITY_10MIN, KPI_CITY_CATEGORY, KPI_CITY_SLIDING,
-                       WALLET_SESSIONS)
+from contracts import (CITIES, KPI_CITY_10MIN, KPI_CITY_CATEGORY, KPI_CITY_CATEGORY_SLIDING,
+                       KPI_CITY_SLIDING, MERCHANT_CATEGORIES, WALLET_SESSIONS)
 from data_access import DataNotAvailable, LakeError
 from ui import (PALETTE, checklist_menu, field_label, integer, mad, percent,
                 stat_card, state)
 
 
 # Sized so that each tab fits a 1080p screen without scrolling.
-HEATMAP_ROW_PX = 18    # 10 cities: 180 px of cells
-CATEGORY_ROW_PX = 28   # 6 categories: 168 px of cells
+HEATMAP_ROW_PX = {"city": 18, "category": 28}  # 10 cities / 6 categories
 BARS_HEIGHT = 120
 TOP_SESSIONS = 10
 TABLE_ROW_PX = 35
 
-VIEWS = {
-    KPI_CITY_10MIN.name: "Fixes 10 min",
-    KPI_CITY_SLIDING.name: "Glissantes 5 min",
-}
+FIXED, SLIDING = "fixed", "sliding"
+VIEWS = {FIXED: "Fixes 10 min", SLIDING: "Glissantes 5 min"}
+
+
+@dataclass(frozen=True)
+class Dimension:
+    """One analysis axis of the page: cities, or merchant categories."""
+    column: str           # "city" or "category" (display label of the category)
+    title: str            # tooltip title
+    tables: dict          # view -> Gold table name
+    cards: tuple          # titles: events, amount, top item
+    noun: str             # "ville(s)" / "catégorie(s)"
+
+
+CITY = Dimension(
+    "city", "Ville", {FIXED: KPI_CITY_10MIN.name, SLIDING: KPI_CITY_SLIDING.name},
+    ("Événements", "Montant total", "Ville principale"), "ville(s)",
+)
+CATEGORY = Dimension(
+    "category", "Catégorie",
+    {FIXED: KPI_CITY_CATEGORY.name, SLIDING: KPI_CITY_CATEGORY_SLIDING.name},
+    ("Paiements commerçants", "Montant commerçants", "Catégorie principale"), "catégorie(s)",
+)
 
 
 def load(table_name: str, hours: int) -> pd.DataFrame | None:
@@ -44,96 +63,68 @@ def load(table_name: str, hours: int) -> pd.DataFrame | None:
     return None
 
 
-def window_label(start: pd.Timestamp, end: pd.Timestamp) -> str:
-    return f"Fenêtre {start:%d/%m %H:%M} – {end:%H:%M} UTC"
+def select(data: pd.DataFrame, dim: Dimension, chosen: list[str]) -> pd.DataFrame:
+    """Rows of the chosen cities or categories; categories get their label."""
+
+    if dim is CATEGORY:
+        data = data[data["merchant_category"].isin(chosen)]
+        return data.assign(category=data["merchant_category"].map(charts.CATEGORY_LABELS)
+                           .fillna(data["merchant_category"]))
+    return data[data["city"].isin(chosen)]
 
 
-def city_panel(table_name: str, cities: list[str], hours: int) -> pd.Timestamp | None:
-    """Returns the end of the latest window shown (None without data)."""
-    data = load(table_name, hours)
-    if data is None:
+def kpi_panel(dim: Dimension, view: str, chosen: list[str], hours: int) -> pd.Timestamp | None:
+    """Cards over the whole history (fixed windows: each event counted once),
+    and the charts of the chosen windows. Returns the end of the latest
+    window shown (None without data)."""
+
+    fixed = load(dim.tables[FIXED], hours)
+    if fixed is None:
         return None
-    data = data[data["city"].isin(cities)]
-    if data.empty:
-        state("empty", "Aucune donnée", "Aucune fenêtre pour les villes sélectionnées.")
+    fixed = select(fixed, dim, chosen)
+    windows = fixed if view == FIXED else load(dim.tables[SLIDING], hours)
+    if windows is None:
+        return None
+    windows = select(windows, dim, chosen)
+    if fixed.empty or windows.empty:
+        state("empty", "Aucune donnée", "Aucune fenêtre pour la sélection.")
         return None
 
-    latest_start = data["window_start"].max()
-    latest = data[data["window_start"] == latest_start]
-    events = int(latest["event_count"].sum())
-    total = float(latest["total_mad"].sum())
-    rejected = int(latest["rejected_count"].sum())
-    completed = int(latest["completed_count"].sum())
-    label = window_label(latest_start, latest["window_end"].max())
+    events = int(fixed["event_count"].sum())
+    total = float(fixed["total_mad"].sum())
+    rejected = int(fixed["rejected_count"].sum())
+    completed = int(fixed["completed_count"].sum())
+    amounts = fixed.groupby(dim.column)["total_mad"].sum()
 
     columns = st.columns(4)
     with columns[0]:
-        stat_card("Événements", integer(events), "activity", PALETTE["primary"], label)
+        stat_card(dim.cards[0], integer(events), "activity", PALETTE["primary"],
+                  f"sur {hours} h")
     with columns[1]:
-        stat_card("Montant total", mad(total), "banknote", PALETTE["amount"],
-                  f"{len(latest)} ville(s)")
+        stat_card(dim.cards[1], mad(total), "banknote", PALETTE["amount"],
+                  f"{amounts.size} {dim.noun}")
     with columns[2]:
-        stat_card("Montant moyen", mad(total / events if events else 0), "receipt",
-                  PALETTE["average"], "par événement")
+        stat_card(dim.cards[2], amounts.idxmax(), "receipt", PALETTE["average"],
+                  mad(amounts.max()))
     with columns[3]:
         stat_card("Taux de rejet", percent(rejected * 100 / events if events else 0),
                   "circle-x", PALETTE["danger"], f"{integer(completed)} complétés")
 
     with st.container(border=True):
-        st.markdown("**Événements par ville**")
-        st.altair_chart(charts.events_heatmap(data, HEATMAP_ROW_PX), width="stretch")
+        st.markdown(f"**Événements par {dim.title.lower()}**")
+        st.altair_chart(
+            charts.events_heatmap(windows, HEATMAP_ROW_PX[dim.column], dim.column, dim.title),
+            width="stretch")
 
     left, right = st.columns(2, gap="medium")
     with left, st.container(border=True):
-        st.markdown("**Montant par ville, dernière fenêtre**")
-        st.altair_chart(charts.amount_by_city(latest, BARS_HEIGHT), width="stretch")
+        st.markdown(f"**Montant par {dim.title.lower()}, sur {hours} h**")
+        st.altair_chart(charts.amount_by_city(fixed, BARS_HEIGHT, dim.column, dim.title),
+                        width="stretch")
     with right, st.container(border=True):
         st.markdown("**Taux de rejet global (%)**")
-        st.altair_chart(charts.rejection_rate(data, BARS_HEIGHT), width="stretch")
-    return latest["window_end"].max()
-
-
-def category_panel(cities: list[str], hours: int) -> pd.Timestamp | None:
-    """Merchant payments (P2M) by city and category, over the history."""
-    data = load(KPI_CITY_CATEGORY.name, hours)
-    if data is None:
-        return None
-    data = data[data["city"].isin(cities)]
-    if data.empty:
-        state("empty", "Aucune donnée", "Aucun paiement commerçant pour les villes sélectionnées.")
-        return None
-
-    totals = charts.by_category(data)
-    events = int(totals["event_count"].sum())
-    amount = float(totals["total_mad"].sum())
-    rejected = int(totals["rejected_count"].sum())
-    top = totals.sort_values("total_mad", ascending=False).iloc[0]
-    columns = st.columns(4)
-    with columns[0]:
-        stat_card("Paiements commerçants", integer(events), "activity", PALETTE["primary"],
-                  f"sur {hours} h")
-    with columns[1]:
-        stat_card("Montant encaissé", mad(amount), "banknote", PALETTE["amount"],
-                  f"{data['city'].nunique()} ville(s)")
-    with columns[2]:
-        stat_card("Catégorie principale", top["label"], "receipt", PALETTE["average"],
-                  mad(top["total_mad"]))
-    with columns[3]:
-        stat_card("Taux de rejet", percent(rejected * 100 / events if events else 0),
-                  "circle-x", PALETTE["danger"], "paiements commerçants")
-
-    with st.container(border=True):
-        st.markdown(f"**Montant encaissé par ville et par catégorie, sur {hours} h**")
-        st.altair_chart(charts.category_city_heatmap(data, CATEGORY_ROW_PX), width="stretch")
-
-    left, right = st.columns(2, gap="medium")
-    with left, st.container(border=True):
-        st.markdown("**Montant par catégorie**")
-        st.altair_chart(charts.amount_by_category(data, BARS_HEIGHT), width="stretch")
-    with right, st.container(border=True):
-        st.markdown("**Taux de rejet par catégorie (%)**")
-        st.altair_chart(charts.rejection_by_category(data, BARS_HEIGHT), width="stretch")
-    return data["window_end"].max()
+        st.altair_chart(charts.rejection_rate(windows, BARS_HEIGHT), width="stretch")
+    return windows["window_end"].max()
 
 
 def sessions_panel(hours: int) -> None:
@@ -197,13 +188,8 @@ def refreshed_caption(latest_end: pd.Timestamp | None = None) -> None:
 # One fragment per tab: each refreshes on its own, and the tab bar (outside
 # the fragments) keeps the selected tab across refreshes.
 @st.fragment(run_every=store.REFRESH_SECONDS)
-def live_cities(table_name: str, cities: list[str], hours: int) -> None:
-    refreshed_caption(city_panel(table_name, cities, hours))
-
-
-@st.fragment(run_every=store.REFRESH_SECONDS)
-def live_categories(cities: list[str], hours: int) -> None:
-    refreshed_caption(category_panel(cities, hours))
+def live_kpis(dim: Dimension, view: str, chosen: list[str], hours: int) -> None:
+    refreshed_caption(kpi_panel(dim, view, chosen, hours))
 
 
 @st.fragment(run_every=store.REFRESH_SECONDS)
@@ -240,32 +226,42 @@ def hours_stepper() -> int:
 
 
 CITIES_TAB = ":material/location_city: Villes"
-CATEGORIES_TAB = ":material/storefront: Catégories de commerçants"
+CATEGORIES_TAB = ":material/storefront: Catégories"
 SESSIONS_TAB = ":material/account_balance_wallet: Sessions de portefeuilles"
 
 init_controls()
 # The tab bar comes after the controls: its value is the tab selected at the
-# previous run (switching tab reruns the page). Sessions ignore the cities;
-# only the Villes tab has two window types.
+# previous run (switching tab reruns the page). Villes and Catégories share the
+# windows and the history; each has its own filter; Sessions have neither
+# filter nor window type.
 tab = st.session_state.get("kpi_tab", CITIES_TAB)
-on_sessions = tab == SESSIONS_TAB
 with st.container(key="kpi_controls", horizontal=True, vertical_alignment="bottom", gap="medium"):
     view = st.segmented_control(
-        "Fenêtres", list(VIEWS), format_func=VIEWS.get,
-        default=KPI_CITY_10MIN.name, required=True, key="kpi_view", disabled=tab != CITIES_TAB,
+        "Fenêtres", list(VIEWS), format_func=VIEWS.get, default=FIXED, required=True,
+        key="kpi_view", disabled=tab == SESSIONS_TAB,
     )
     st.space("stretch")
+    if tab == CATEGORIES_TAB:
+        chosen = checklist_menu(
+            "Catégories", list(MERCHANT_CATEGORIES), key="kpi_category",
+            all_label="Toutes les catégories", icon_name=":material/storefront:",
+            plural="catégories", format_func=lambda c: charts.CATEGORY_LABELS.get(c, c),
+        )
+    elif tab == CITIES_TAB:
+        chosen = checklist_menu(
+            "Villes", list(CITIES), key="kpi_city", all_label="Toutes les villes",
+            icon_name=":material/location_on:", plural="villes",
+        )
     hours = hours_stepper()
-    cities = checklist_menu(
-        "Villes", list(CITIES), key="kpi_city", all_label="Toutes les villes",
-        icon_name=":material/location_on:", plural="villes", disabled=on_sessions,
-    )
 
 cities_tab, categories_tab, sessions_tab = st.tabs(
     [CITIES_TAB, CATEGORIES_TAB, SESSIONS_TAB], key="kpi_tab", on_change="rerun")
 with cities_tab:
-    live_cities(view, cities, hours)
+    if tab == CITIES_TAB:
+        live_kpis(CITY, view, chosen, hours)
 with categories_tab:
-    live_categories(cities, hours)
+    if tab == CATEGORIES_TAB:
+        live_kpis(CATEGORY, view, chosen, hours)
 with sessions_tab:
-    live_sessions(hours)
+    if tab == SESSIONS_TAB:
+        live_sessions(hours)

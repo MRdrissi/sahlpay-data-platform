@@ -21,7 +21,10 @@ from spark.streaming.silver_contract import (
     SILVER_CLEAN_PATH,
     SILVER_CLEAN_SCHEMA,
 )
-from spark.streaming.category_kpi import aggregate_city_category
+from spark.streaming.category_kpi import (
+    aggregate_city_category,
+    aggregate_city_category_sliding,
+)
 from spark.streaming.us20_session import aggregate_wallet_sessions
 from spark.streaming.us20_sliding import aggregate_city_sliding
 from spark.streaming.us20_tumbling import aggregate_city_tumbling
@@ -29,6 +32,7 @@ from spark.streaming.us21_gold_delta import (
     DEFAULT_PROCESSING_TIME,
     GOLD_KPI_CITY_10MIN,
     GOLD_KPI_CITY_CATEGORY,
+    GOLD_KPI_CITY_CATEGORY_SLIDING,
     GOLD_KPI_CITY_SLIDING,
     GOLD_WALLET_SESSIONS,
     start_gold_delta_sink,
@@ -41,6 +45,7 @@ GOLD_JOBS = (
     (GOLD_KPI_CITY_SLIDING, aggregate_city_sliding),
     (GOLD_WALLET_SESSIONS, aggregate_wallet_sessions),
     (GOLD_KPI_CITY_CATEGORY, aggregate_city_category),
+    (GOLD_KPI_CITY_CATEGORY_SLIDING, aggregate_city_category_sliding),
 )
 
 

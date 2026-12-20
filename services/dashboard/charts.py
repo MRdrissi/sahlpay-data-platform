@@ -50,11 +50,12 @@ def with_step(data: pd.DataFrame) -> pd.DataFrame:
     return data.assign(window_next=data["window_start"] + step)
 
 
-def events_heatmap(data: pd.DataFrame, row_px: int) -> alt.Chart:
-    """Cities x time, darker cell = more events in the window."""
+def events_heatmap(data: pd.DataFrame, row_px: int, by: str = "city",
+                   by_title: str = "Ville") -> alt.Chart:
+    """Rows (cities or categories) x time, darker cell = more events."""
 
     cells = with_step(
-        data.groupby(["city", "window_start", "window_end"], as_index=False)["event_count"].sum()
+        data.groupby([by, "window_start", "window_end"], as_index=False)["event_count"].sum()
     )
     cells = cells.assign(time_text=time_label(cells["window_start"]),
                          events_text=cells["event_count"].map(integer))
@@ -65,22 +66,24 @@ def events_heatmap(data: pd.DataFrame, row_px: int) -> alt.Chart:
     ).encode(
         x=alt.X("window_start:T", axis=TIME_AXIS),
         x2="window_next:T",
-        y=alt.Y("city:N", title=None, sort="ascending",
+        y=alt.Y(f"{by}:N", title=None, sort="ascending",
                 axis=alt.Axis(labelOverlap=False, labelFontSize=11)),
         color=alt.Color(
             "event_count:Q", title="Événements",
             scale=alt.Scale(range=HEAT_RANGE),
-            legend=alt.Legend(orient="right", gradientLength=row_px * cells["city"].nunique()),
+            legend=alt.Legend(orient="right", gradientLength=row_px * cells[by].nunique()),
         ),
-        tooltip=tooltip(**{"Heure": "time_text", "Ville": "city", "Événements": "events_text"}),
+        tooltip=tooltip(**{"Heure": "time_text", by_title: by, "Événements": "events_text"}),
     )
 
 
-def amount_by_city(latest: pd.DataFrame, height: int) -> alt.Chart:
-    """Vertical bars, one per city, largest first."""
+def amount_by_city(data: pd.DataFrame, height: int, by: str = "city",
+                   by_title: str = "Ville") -> alt.Chart:
+    """Vertical bars, one per city (shortest distinct prefix on the axis)
+    or per category (full name), largest first."""
 
-    by_city = latest.groupby("city", as_index=False)["total_mad"].sum()
-    by_city["short"] = by_city["city"].map(short_names())
+    by_city = data.groupby(by, as_index=False)["total_mad"].sum()
+    by_city["short"] = by_city[by].map(short_names()) if by == "city" else by_city[by]
     by_city["amount_text"] = by_city["total_mad"].map(mad)
     return alt.Chart(by_city, height=height).mark_bar(
         color=PALETTE["amount"], cornerRadiusTopLeft=3, cornerRadiusTopRight=3,
@@ -88,7 +91,7 @@ def amount_by_city(latest: pd.DataFrame, height: int) -> alt.Chart:
         x=alt.X("short:N", sort="-y", title=None,
                 axis=alt.Axis(labelAngle=0, labelOverlap=False)),
         y=alt.Y("total_mad:Q", title="MAD", axis=alt.Axis(format="~s")),
-        tooltip=tooltip(Ville="city", Montant="amount_text"),
+        tooltip=tooltip(**{by_title: by, "Montant": "amount_text"}),
     )
 
 
@@ -118,70 +121,3 @@ CATEGORY_LABELS = {
     "epicerie": "Épicerie", "carburant": "Carburant", "telecom": "Télécom",
     "restauration": "Restauration", "pharmacie": "Pharmacie", "e-commerce": "E-commerce",
 }
-
-
-def by_category(data: pd.DataFrame) -> pd.DataFrame:
-    """Totals per category over all windows and selected cities."""
-
-    totals = data.groupby("merchant_category", as_index=False)[
-        ["event_count", "total_mad", "rejected_count"]
-    ].sum()
-    totals["label"] = totals["merchant_category"].map(CATEGORY_LABELS).fillna(
-        totals["merchant_category"])
-    totals["rate"] = totals["rejected_count"] * 100 / totals["event_count"]
-    totals["amount_text"] = totals["total_mad"].map(mad)
-    totals["rate_text"] = totals["rate"].map(percent)
-    totals["events_text"] = totals["event_count"].map(integer)
-    return totals
-
-
-def category_city_heatmap(data: pd.DataFrame, row_px: int) -> alt.Chart:
-    """Categories x cities, darker cell = larger amount collected."""
-
-    cells = data.groupby(["merchant_category", "city"], as_index=False)[
-        ["event_count", "total_mad"]
-    ].sum()
-    cells = cells.assign(
-        label=cells["merchant_category"].map(CATEGORY_LABELS).fillna(cells["merchant_category"]),
-        amount_text=cells["total_mad"].map(mad),
-        events_text=cells["event_count"].map(integer),
-    )
-    return alt.Chart(cells, height=alt.Step(row_px)).mark_rect(
-        stroke="#ffffff", strokeWidth=1,
-    ).encode(
-        x=alt.X("city:N", title=None, sort="ascending",
-                axis=alt.Axis(labelAngle=0, labelOverlap=False, orient="top")),
-        y=alt.Y("label:N", title=None, sort="ascending",
-                axis=alt.Axis(labelOverlap=False, labelFontSize=11)),
-        color=alt.Color(
-            "total_mad:Q", title="MAD", scale=alt.Scale(range=HEAT_RANGE),
-            legend=alt.Legend(orient="right", format="~s",
-                              gradientLength=row_px * cells["label"].nunique()),
-        ),
-        tooltip=tooltip(**{"Catégorie": "label", "Ville": "city", "Montant": "amount_text",
-                           "Paiements": "events_text"}),
-    )
-
-
-def amount_by_category(data: pd.DataFrame, height: int) -> alt.Chart:
-    """Vertical bars, one per category, largest first."""
-
-    return alt.Chart(by_category(data), height=height).mark_bar(
-        color=PALETTE["amount"], cornerRadiusTopLeft=3, cornerRadiusTopRight=3,
-    ).encode(
-        x=alt.X("label:N", sort="-y", title=None, axis=alt.Axis(labelAngle=0, labelOverlap=False)),
-        y=alt.Y("total_mad:Q", title="MAD", axis=alt.Axis(format="~s")),
-        tooltip=tooltip(**{"Catégorie": "label", "Montant": "amount_text"}),
-    )
-
-
-def rejection_by_category(data: pd.DataFrame, height: int) -> alt.Chart:
-    """Vertical bars: rejected / payments per category."""
-
-    return alt.Chart(by_category(data), height=height).mark_bar(
-        color=PALETTE["danger"], cornerRadiusTopLeft=3, cornerRadiusTopRight=3,
-    ).encode(
-        x=alt.X("label:N", sort="-y", title=None, axis=alt.Axis(labelAngle=0, labelOverlap=False)),
-        y=alt.Y("rate:Q", title="%"),
-        tooltip=tooltip(**{"Catégorie": "label", "Taux de rejet": "rate_text"}),
-    )

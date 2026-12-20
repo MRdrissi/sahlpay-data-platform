@@ -133,13 +133,17 @@ KPI_CITY_CATEGORY = TableSpec(
     "kpi_city_category_10min", "gold/kpi_city_category_10min", "delta",
     KPI_CITY_CATEGORY_SCHEMA, "window_start",
 )
+KPI_CITY_CATEGORY_SLIDING = TableSpec(
+    "kpi_city_category_sliding", "gold/kpi_city_category_sliding", "delta",
+    KPI_CITY_CATEGORY_SCHEMA, "window_start",
+)
 GRAPH_ANALYSIS = TableSpec(
     "graph_analysis", "gold/graph_analysis", "parquet",
     GRAPH_ANALYSIS_SCHEMA, "detected_at",
 )
 
 TABLES = (KPI_CITY_10MIN, KPI_CITY_SLIDING, WALLET_SESSIONS, KPI_CITY_CATEGORY,
-          GRAPH_ANALYSIS)
+          KPI_CITY_CATEGORY_SLIDING, GRAPH_ANALYSIS)
 
 
 def schema_mismatches(actual: pa.Schema, expected: pa.Schema) -> list[str]:

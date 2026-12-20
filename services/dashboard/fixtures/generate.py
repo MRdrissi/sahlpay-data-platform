@@ -30,6 +30,7 @@ from contracts import (
     KPI_CITY_10MIN,
     KPI_CITY_CATEGORY,
     KPI_CITY_CATEGORY_SCHEMA,
+    KPI_CITY_CATEGORY_SLIDING,
     KPI_CITY_SCHEMA,
     MERCHANT_CATEGORIES,
     KPI_CITY_SLIDING,
@@ -85,11 +86,11 @@ def city_windows(size: timedelta, step: timedelta, seed: int) -> pa.Table:
     return pa.Table.from_pylist(rows, schema=KPI_CITY_SCHEMA)
 
 
-def city_category_windows(seed: int = 4) -> pa.Table:
+def city_category_windows(step: timedelta, seed: int) -> pa.Table:
     rng = random.Random(seed)
     rows = []
     start = END - timedelta(hours=HOURS)
-    while start < END:
+    while start + timedelta(minutes=10) <= END:
         for city in CITIES:
             for category in MERCHANT_CATEGORIES:
                 events = max(1, round(CITY_WEIGHT[city] * rng.uniform(0.3, 1.4)))
@@ -100,7 +101,7 @@ def city_category_windows(seed: int = 4) -> pa.Table:
                     "merchant_category": category,
                     **_metrics(rng, events),
                 })
-        start += timedelta(minutes=10)
+        start += step
     return pa.Table.from_pylist(rows, schema=KPI_CITY_CATEGORY_SCHEMA)
 
 
@@ -190,7 +191,8 @@ def generate(root: Path = DEFAULT_ROOT) -> Path:
         KPI_CITY_10MIN: city_windows(timedelta(minutes=10), timedelta(minutes=10), 1),
         KPI_CITY_SLIDING: city_windows(timedelta(minutes=10), timedelta(minutes=5), 2),
         WALLET_SESSIONS: wallet_sessions(),
-        KPI_CITY_CATEGORY: city_category_windows(),
+        KPI_CITY_CATEGORY: city_category_windows(timedelta(minutes=10), 4),
+        KPI_CITY_CATEGORY_SLIDING: city_category_windows(timedelta(minutes=5), 5),
     }
     for spec, table in tables.items():
         write_deltalake(str(root / spec.path), table, mode="overwrite")

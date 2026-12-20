@@ -56,11 +56,18 @@ GOLD_KPI_CITY_CATEGORY = GoldTable(
     CHECKPOINT_ROOT + "gold_kpi_city_category_10min/",
 )
 
+GOLD_KPI_CITY_CATEGORY_SLIDING = GoldTable(
+    "kpi_city_category_sliding",
+    GOLD_ROOT + "kpi_city_category_sliding/",
+    CHECKPOINT_ROOT + "gold_kpi_city_category_sliding/",
+)
+
 GOLD_TABLES = (
     GOLD_KPI_CITY_10MIN,
     GOLD_KPI_CITY_SLIDING,
     GOLD_WALLET_SESSIONS,
     GOLD_KPI_CITY_CATEGORY,
+    GOLD_KPI_CITY_CATEGORY_SLIDING,
 )
 
 # Checkpoint path -> id of the query started with it, for the

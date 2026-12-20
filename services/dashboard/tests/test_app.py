@@ -37,12 +37,11 @@ def test_app_starts_in_fixture_mode_on_kpi_page(app_env):
     assert "activité des paiements par ville" in text
     assert "Événements" in text and "Taux de rejet" in text
     assert "dernière fenêtre close à 12:00 UTC" in text
-    assert len(at.dataframe) == 1  # wallet sessions
     assert [t.label.rsplit(": ", 1)[-1] for t in at.tabs] == [
-        "Villes", "Catégories de commerçants", "Sessions de portefeuilles"]
-    # Categories tab: merchant payments by city and category.
-    assert "Montant encaissé par ville et par catégorie" in text
-    assert "Paiements commerçants" in text
+        "Villes", "Catégories", "Sessions de portefeuilles"]
+    # Cards over the whole history, the windows only change the charts.
+    assert "Ville principale" in text and "sur 6 h" in text
+    assert "Événements par ville" in text
 
 
 def test_kpi_sliding_view_and_city_filter(app_env):
@@ -50,7 +49,7 @@ def test_kpi_sliding_view_and_city_filter(app_env):
     for city in CITIES:
         if city != "Rabat":
             at.checkbox(key=f"kpi_city_{city}").uncheck().run()
-    at.segmented_control(key="kpi_view").set_value("kpi_city_sliding").run()
+    at.segmented_control(key="kpi_view").set_value("sliding").run()
     assert not at.exception
     assert "1 ville(s)" in page_text(at)
 
@@ -200,22 +199,28 @@ def test_sidebar_lists_the_three_pages(app_env):
     assert links == ["Indicateurs", "Anomalies", "Simulateur"]
 
 
-def test_city_and_window_filters_are_disabled_on_sessions_tab(app_env):
+def test_sessions_tab_has_no_filter_and_no_window_type(app_env):
     at = run()
-    popover = lambda: at.get("popover")[0].proto.popover  # noqa: E731
-    assert not popover().disabled
     at.session_state["kpi_tab"] = ":material/account_balance_wallet: Sessions de portefeuilles"
     at.run()
-    assert popover().disabled
+    assert not at.get("popover")
     assert at.segmented_control(key="kpi_view").disabled
+    assert len(at.dataframe) == 1  # wallet sessions
 
 
-def test_categories_tab_keeps_cities_but_not_window_type(app_env):
+def test_categories_tab_filters_categories_with_both_window_types(app_env):
     at = run()
-    at.session_state["kpi_tab"] = ":material/storefront: Catégories de commerçants"
+    at.session_state["kpi_tab"] = ":material/storefront: Catégories"
     at.run()
-    assert not at.get("popover")[0].proto.popover.disabled
-    assert at.segmented_control(key="kpi_view").disabled
+    text = page_text(at)
+    assert "Paiements commerçants" in text and "Catégorie principale" in text
+    assert "Événements par catégorie" in text
+    assert not at.segmented_control(key="kpi_view").disabled
+    for category in ("carburant", "telecom", "restauration", "pharmacie", "e-commerce"):
+        at.checkbox(key=f"kpi_category_{category}").uncheck().run()
+    at.segmented_control(key="kpi_view").set_value("sliding").run()
+    assert not at.exception
+    assert "1 catégorie(s)" in page_text(at) and "Épicerie" in page_text(at)
 
 
 def payment(i: int, **fields) -> dict:

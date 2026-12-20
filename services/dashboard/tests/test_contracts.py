@@ -14,6 +14,7 @@ from contracts import (
     GRAPH_ANALYSIS,
     KPI_CITY_10MIN,
     KPI_CITY_CATEGORY,
+    KPI_CITY_CATEGORY_SLIDING,
     KPI_CITY_SLIDING,
     MERCHANT_CATEGORIES,
     TABLES,
@@ -81,6 +82,7 @@ def _collect(tree, constants, field_groups, schemas) -> None:
     ("KPI_CITY_SLIDING_SCHEMA", KPI_CITY_SLIDING),
     ("WALLET_SESSION_SCHEMA", WALLET_SESSIONS),
     ("KPI_CITY_CATEGORY_SCHEMA", KPI_CITY_CATEGORY),
+    ("KPI_CITY_CATEGORY_SCHEMA", KPI_CITY_CATEGORY_SLIDING),
 ])
 def test_gold_schemas_match_spark_contract(spark_name, spec):
     expected = spark_schemas()[spark_name]
@@ -90,7 +92,8 @@ def test_gold_schemas_match_spark_contract(spark_name, spec):
 
 def test_gold_paths_match_spark_writer():
     source = GOLD_DELTA.read_text(encoding="utf-8")
-    for spec in (KPI_CITY_10MIN, KPI_CITY_SLIDING, WALLET_SESSIONS, KPI_CITY_CATEGORY):
+    for spec in (KPI_CITY_10MIN, KPI_CITY_SLIDING, WALLET_SESSIONS, KPI_CITY_CATEGORY,
+                 KPI_CITY_CATEGORY_SLIDING):
         assert f'"{spec.name}/"' in source
         assert spec.path == f"gold/{spec.name}"
 
