@@ -94,6 +94,21 @@ injectés par `producer/domain/fraud.py` : `D-FRAUD-SHARED-000`
 `W-88101 → W-88102 → W-88103`. C'est aussi la vérité terrain
 `GROUND_TRUTH` de l'EPIC-06.
 
+### Paiements d'exemple du simulateur
+
+Toujours en attendant l'intégration complète de l'EPIC-06, chaque
+session de la page Simulateur commence par **deux paiements d'exemple**
+envoyés au backend ([`EXAMPLES`](../../../services/dashboard/views/simulator.py)) :
+
+| Type | Payeur → bénéficiaire | Montant | Ville · canal | Statut final |
+|---|---|---|---|---|
+| P2M | `W-10001` → `M-002` | 125,50 MAD | Casablanca · APP | `COMPLETED` (via `AUTHORIZED`) |
+| P2P | `W-10002` → `W-10003` | 80,00 MAD | Rabat · USSD | `INITIATED` |
+
+Ils passent par la même API que le formulaire : PostgreSQL, puis Kafka,
+puis Silver et Gold. Ils ne sont créés qu'une fois par session et sont
+ignorés si le backend refuse ou ne répond pas.
+
 ### Lecture bornée (ST-33-02)
 
 - `recent(table, hours)` lit la colonne de temps, prend sa valeur

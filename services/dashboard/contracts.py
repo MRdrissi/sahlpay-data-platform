@@ -74,6 +74,15 @@ CITIES = (
 TRANSACTION_TYPES = ("P2M", "P2P")
 CHANNELS = ("APP", "USSD", "QR")
 TRANSACTION_STATUSES = ("INITIATED", "AUTHORIZED", "COMPLETED", "REJECTED", "REVERSED")
+# Allowed status changes, as in services/backend/app/domain/transitions.py
+# (the backend still checks them).
+ALLOWED_TRANSITIONS = {
+    "INITIATED": ("AUTHORIZED", "REJECTED"),
+    "AUTHORIZED": ("COMPLETED", "REJECTED"),
+    "COMPLETED": ("REVERSED",),
+    "REJECTED": (),
+    "REVERSED": (),
+}
 
 # Anomaly types of graph/graphframes/us27_rules.py (EPIC-06).
 SHARED_DEVICE = "shared_device"

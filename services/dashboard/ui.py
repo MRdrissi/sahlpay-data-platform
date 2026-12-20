@@ -210,6 +210,48 @@ def apply_theme() -> None:
       [class*="_all_box"] {{ border-bottom:1px solid {p['border']}; padding-bottom:.6rem;
                             margin-bottom:.15rem; }}
       [class*="_all_box"] p {{ font-weight:600; }}
+      /* Simulator table: header of sort buttons, one line per payment. */
+      .sp-cell {{ font-size:.85rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
+      .sp-cell-strong {{ font-weight:600; }}
+      .sp-muted {{ color:{p['muted']}; }}
+      .sp-head {{ font-weight:600; color:{p['muted']}; }}
+      .st-key-sim_table {{ padding:0 !important; overflow:hidden; }}
+      .st-key-sim_head {{ background:{p['surface']}; border-bottom:1px solid {p['border']};
+                          padding:.35rem .9rem; }}
+      .st-key-sim_head button {{ padding:0; min-height:0; gap:.15rem; }}
+      .st-key-sim_head button p {{ font-size:.85rem; font-weight:600; color:{p['muted']}; }}
+      .st-key-sim_head button:hover p {{ color:{p['primary']}; }}
+      [class*="st-key-sim_row_"] {{ padding:.45rem .9rem; border-bottom:1px solid {p['border']}; }}
+      [class*="st-key-sim_row_"]:last-child {{ border-bottom:none; }}
+      /* Status cell: the current status as a coloured chip; clicking it lists
+         the allowed transitions (neutral). */
+      [class*="st-key-sim_status_"] button {{ min-height:1.6rem; height:1.6rem; padding:0 .55rem;
+          border:none; font-size:.8rem; font-weight:500; }}
+      [class*="st-key-sim_status_"] button p {{ font-size:.8rem; }}
+      [class*="st-key-sim_status_INITIATED_"] button {{ background:{p['primary']}1a; }}
+      [class*="st-key-sim_status_INITIATED_"] button, [class*="st-key-sim_status_INITIATED_"] button p,
+      [class*="st-key-sim_status_INITIATED_"] button svg {{ color:{p['primary']} !important; }}
+      [class*="st-key-sim_status_AUTHORIZED_"] button {{ background:{p['violet']}1a; }}
+      [class*="st-key-sim_status_AUTHORIZED_"] button, [class*="st-key-sim_status_AUTHORIZED_"] button p,
+      [class*="st-key-sim_status_AUTHORIZED_"] button svg {{ color:{p['violet']} !important; }}
+      [class*="st-key-sim_status_COMPLETED_"] button {{ background:{p['success']}1a; }}
+      [class*="st-key-sim_status_COMPLETED_"] button, [class*="st-key-sim_status_COMPLETED_"] button p,
+      [class*="st-key-sim_status_COMPLETED_"] button svg {{ color:{p['success']} !important; }}
+      /* Transitions menu: compact list, as wide as its longest status. */
+      [data-testid="stPopoverBody"]:has([class*="st-key-sim_to_"]) {{
+          min-width:0 !important; width:auto !important; padding:.3rem !important; }}
+      [data-testid="stPopoverBody"]:has([class*="st-key-sim_to_"]) [data-testid="stVerticalBlock"] {{
+          gap:0 !important; }}
+      [class*="st-key-sim_to_"] button {{ justify-content:flex-start; width:100%; min-height:0;
+          height:1.9rem; padding:0 .7rem; border-radius:.35rem; }}
+      [class*="st-key-sim_to_"] button p {{ font-size:.8rem; }}
+      [class*="st-key-sim_to_"] button:hover {{ background:{p['surface']}; }}
+      .st-key-sim_query [data-testid="InputInstructions"] {{ display:none; }}
+      .st-key-sim_query_box input::placeholder {{ font-size:.85rem; }}
+      .sp-page {{ font-size:.85rem; color:{p['muted']}; }}
+      .st-key-sim_pager button {{ min-height:2rem; height:2rem; width:2rem; padding:0; }}
+      .st-key-sim_query [data-baseweb="input"], .st-key-sim_query [data-baseweb="base-input"] {{
+          height:2rem; }}
       .sp-legend {{ font-size:.85rem; color:{p['muted']}; }}
       /* Anomalies table: no fullscreen button, hand cursor over the rows. */
       .st-key-anomaly_table_card [data-testid="stElementToolbar"] {{ display:none !important; }}
@@ -218,14 +260,14 @@ def apply_theme() -> None:
       /* Subgraph dialog: centred, about 80 % of the page, graph in the middle;
          no fullscreen button (the dialog is already large). */
       [data-testid="stDialog"] {{ align-items:center !important; }}
-      [data-testid="stDialog"] > div {{ width:80vw !important; max-width:80vw !important;
+      [data-testid="stDialog"]:has(.st-key-anomaly_subgraph) > div {{ width:80vw !important; max-width:80vw !important;
                                        height:78vh; }}
-      [data-testid="stDialog"] [role="dialog"] {{ width:100%; height:100%; flex-direction:column; }}
+      [data-testid="stDialog"]:has(.st-key-anomaly_subgraph) [role="dialog"] {{ width:100%; height:100%; flex-direction:column; }}
       [data-testid="stDialog"] [data-testid="stLayoutWrapper"]:has(.st-key-anomaly_subgraph) {{
           flex:1; }}
-      [data-testid="stDialog"] [role="dialog"] > div:last-child {{ flex:1; display:flex;
+      [data-testid="stDialog"]:has(.st-key-anomaly_subgraph) [role="dialog"] > div:last-child {{ flex:1; display:flex;
                                        flex-direction:column; overflow:auto; }}
-      [data-testid="stDialog"] [role="dialog"] > div:last-child > [data-testid="stVerticalBlock"] {{
+      [data-testid="stDialog"]:has(.st-key-anomaly_subgraph) [role="dialog"] > div:last-child > [data-testid="stVerticalBlock"] {{
           flex:1; }}
       .st-key-anomaly_subgraph {{ flex:1; justify-content:center; }}
       [data-testid="stDialog"] [data-testid="stElementToolbar"] {{ display:none !important; }}
@@ -233,7 +275,7 @@ def apply_theme() -> None:
       .sp-count-value {{ font-size:1.5rem; font-weight:700; line-height:1; }}
       .sp-count-desc {{ font-size:.85rem; color:{p['muted']}; margin-top:.5rem; line-height:1.4;
                         min-height:2.8em; }}
-      .st-key-kpi_city_menu button, .st-key-anomaly_type_menu button {{ min-height:2rem; height:2rem; padding:0 .75rem; }}
+      [class*="st-key-"][class*="_menu"] button {{ min-height:2rem; height:2rem; padding:0 .75rem; }}
       .sp-section {{ display:flex; align-items:center; gap:.5rem; margin:.25rem 0 .5rem;
                      font-size:1.15rem; font-weight:600; color:{p['text']}; }}
       .sp-card {{ border:1px solid {p['border']}; border-radius:.75rem; padding:.8rem 1.1rem;
@@ -268,11 +310,12 @@ def page_header(title: str, icon_name: str, source_label: str) -> None:
 
 
 def checklist_menu(label: str, options: list, *, key: str, all_label: str, icon_name: str,
-                   names: tuple[str, str], format_func=str, disabled: bool = False) -> list:
+                   plural: str, format_func=str, disabled: bool = False) -> list:
     """Drop-down menu of checkboxes with an "all" box on top, under a field
     label. Widget keys: {key}_all, {key}_{option}, popover {key}_menu.
-    names = (label when none is chosen, plural) for the button summary:
-    ("Aucune ville", "villes") gives "Aucune ville", "Rabat", "3 villes"."""
+    The selection is never empty: clearing the last box, or the "all" box,
+    selects everything again. Button summary: all_label, "Rabat" or
+    "3 {plural}"."""
 
     all_key = f"{key}_all"
     option_key = lambda option: f"{key}_{option}"  # noqa: E731
@@ -280,28 +323,29 @@ def checklist_menu(label: str, options: list, *, key: str, all_label: str, icon_
     for option in options:
         st.session_state.setdefault(option_key(option), True)
 
-    def toggle_all() -> None:
+    def select_all() -> None:
+        st.session_state[all_key] = True
         for option in options:
-            st.session_state[option_key(option)] = st.session_state[all_key]
+            st.session_state[option_key(option)] = True
 
     def toggle_one() -> None:
+        if not any(st.session_state[option_key(o)] for o in options):
+            select_all()
         st.session_state[all_key] = all(st.session_state[option_key(o)] for o in options)
 
     chosen = [o for o in options if st.session_state[option_key(o)]]
     if len(chosen) == len(options):
         summary = all_label
-    elif not chosen:
-        summary = names[0]
     elif len(chosen) == 1:
         summary = format_func(chosen[0])
     else:
-        summary = f"{len(chosen)} {names[1]}"
+        summary = f"{len(chosen)} {plural}"
 
     with st.container(key=f"{key}_box", width="content", gap=None):
         field_label(label)
         with st.popover(summary, icon=icon_name, key=f"{key}_menu", disabled=disabled):
             with st.container(key=f"{key}_all_box"):
-                st.checkbox(all_label, key=all_key, on_change=toggle_all)
+                st.checkbox(all_label, key=all_key, on_change=select_all)
             for option in options:
                 st.checkbox(format_func(option), key=option_key(option), on_change=toggle_one)
     return chosen

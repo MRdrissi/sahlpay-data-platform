@@ -137,9 +137,6 @@ def refreshed_caption() -> None:
 # the fragments) keeps the selected tab across refreshes.
 @st.fragment(run_every=store.REFRESH_SECONDS)
 def live_cities(table_name: str, cities: list[str], hours: int) -> None:
-    if not cities:
-        state("empty", "Aucune ville sélectionnée", "Choisissez au moins une ville.")
-        return
     city_panel(table_name, cities, hours)
     refreshed_caption()
 
@@ -194,7 +191,7 @@ with st.container(key="kpi_controls", horizontal=True, vertical_alignment="botto
     hours = hours_stepper()
     cities = checklist_menu(
         "Villes", list(CITIES), key="kpi_city", all_label="Toutes les villes",
-        icon_name=":material/location_on:", names=("Aucune ville", "villes"), disabled=on_sessions,
+        icon_name=":material/location_on:", plural="villes", disabled=on_sessions,
     )
 
 cities_tab, sessions_tab = st.tabs([CITIES_TAB, SESSIONS_TAB], key="kpi_tab", on_change="rerun")

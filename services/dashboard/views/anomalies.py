@@ -107,7 +107,7 @@ if data is not None:
         st.space("stretch")
         chosen = checklist_menu(
             "Type d'anomalie", present, key="anomaly_type", all_label="Tous les types",
-            icon_name=":material/filter_list:", names=("Aucun type", "types"),
+            icon_name=":material/filter_list:", plural="types",
             format_func=type_label,
         )
     view = data[data["anomaly_type"].isin(chosen)].reset_index(drop=True)
