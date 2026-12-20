@@ -37,15 +37,34 @@ def test_app_starts_in_fixture_mode_on_kpi_page(app_env):
 
 def test_kpi_sliding_view_and_city_filter(app_env):
     at = run()
-    at.multiselect(key="kpi_cities").set_value(["Rabat"]).run()
+    at.checkbox(key="kpi_all_cities").uncheck().run()
+    at.checkbox(key="kpi_city_Rabat").check().run()
     at.segmented_control(key="kpi_view").set_value("kpi_city_sliding").run()
     assert not at.exception
     assert "1 ville(s)" in page_text(at)
 
 
+def test_kpi_hours_stepper_stays_within_bounds(app_env):
+    at = run()
+    start = at.session_state["kpi_hours"]
+    at.button(key="kpi_hours_plus").click().run()
+    assert at.session_state["kpi_hours"] == start + 1
+    at.session_state["kpi_hours"] = 1
+    at.run()
+    assert at.button(key="kpi_hours_minus").disabled
+
+
+def test_all_cities_box_follows_individual_cities(app_env):
+    at = run()
+    at.checkbox(key="kpi_city_Rabat").uncheck().run()
+    assert not at.checkbox(key="kpi_all_cities").value
+    at.checkbox(key="kpi_all_cities").check().run()
+    assert at.checkbox(key="kpi_city_Rabat").value
+
+
 def test_kpi_without_city_shows_empty_state(app_env):
     at = run()
-    at.multiselect(key="kpi_cities").set_value([]).run()
+    at.checkbox(key="kpi_all_cities").uncheck().run()
     assert "Aucune ville sélectionnée" in page_text(at)
 
 

@@ -8,7 +8,8 @@ import streamlit as st
 import store
 from contracts import CITIES, KPI_CITY_10MIN, KPI_CITY_SLIDING, WALLET_SESSIONS
 from data_access import DataNotAvailable, LakeError
-from ui import CITY_COLORS, PALETTE, integer, mad, percent, section, stat_card, state
+from ui import (CITY_COLORS, PALETTE, field_label, integer, mad, percent, section,
+                stat_card, state)
 
 
 VIEWS = {
@@ -142,18 +143,80 @@ def live_panels(table_name: str, cities: list[str], hours: int) -> None:
     )
 
 
-controls = st.columns([3, 4, 2], vertical_alignment="bottom")
-view = controls[0].segmented_control(
-    "Fenêtres", list(VIEWS), format_func=VIEWS.get,
-    default=KPI_CITY_10MIN.name, required=True, key="kpi_view",
-)
-cities = controls[1].multiselect(
-    "Villes", list(CITIES), default=list(CITIES), key="kpi_cities",
-    placeholder="Choisir des villes",
-)
-hours = controls[2].slider(
-    "Historique (heures)", 1, 24, store.reader().config.kpi_hours, key="kpi_hours",
-)
+MIN_HOURS, MAX_HOURS = 1, 24
+ALL_CITIES = "kpi_all_cities"
+
+
+def city_key(city: str) -> str:
+    return f"kpi_city_{city}"
+
+
+def init_controls() -> None:
+    st.session_state.setdefault("kpi_hours", store.reader().config.kpi_hours)
+    st.session_state.setdefault(ALL_CITIES, True)
+    for city in CITIES:
+        st.session_state.setdefault(city_key(city), True)
+
+
+def shift_hours(delta: int) -> None:
+    hours = st.session_state["kpi_hours"] + delta
+    st.session_state["kpi_hours"] = min(MAX_HOURS, max(MIN_HOURS, hours))
+
+
+def toggle_all_cities() -> None:
+    for city in CITIES:
+        st.session_state[city_key(city)] = st.session_state[ALL_CITIES]
+
+
+def toggle_city() -> None:
+    st.session_state[ALL_CITIES] = all(st.session_state[city_key(c)] for c in CITIES)
+
+
+def cities_label(cities: list[str]) -> str:
+    if len(cities) == len(CITIES):
+        return "Toutes les villes"
+    if not cities:
+        return "Aucune ville"
+    return cities[0] if len(cities) == 1 else f"{len(cities)} villes"
+
+
+def hours_stepper() -> int:
+    """Compact [-] 6 h [+] control for the history length."""
+    hours = st.session_state["kpi_hours"]
+    with st.container(key="kpi_hours_box", width="content", gap=None):
+        field_label("Historique")
+        with st.container(key="kpi_hours_stepper", horizontal=True, width="content",
+                          vertical_alignment="center", gap=None):
+            st.button("", icon=":material/remove:", key="kpi_hours_minus",
+                      on_click=shift_hours, args=(-1,), disabled=hours <= MIN_HOURS)
+            st.html(f'<span class="sp-stepper-value">{hours} h</span>')
+            st.button("", icon=":material/add:", key="kpi_hours_plus",
+                      on_click=shift_hours, args=(1,), disabled=hours >= MAX_HOURS)
+    return hours
+
+
+def city_picker() -> list[str]:
+    """Drop-down menu of checkboxes, with "Toutes les villes" on top."""
+    cities = [c for c in CITIES if st.session_state[city_key(c)]]
+    with st.container(key="kpi_cities_box", width="content", gap=None):
+        field_label("Villes")
+        with st.popover(cities_label(cities), icon=":material/location_on:",
+                        key="kpi_cities_menu"):
+            st.checkbox("Toutes les villes", key=ALL_CITIES, on_change=toggle_all_cities)
+            for city in CITIES:
+                st.checkbox(city, key=city_key(city), on_change=toggle_city)
+    return cities
+
+
+init_controls()
+with st.container(key="kpi_controls", horizontal=True, vertical_alignment="bottom", gap="medium"):
+    view = st.segmented_control(
+        "Fenêtres", list(VIEWS), format_func=VIEWS.get,
+        default=KPI_CITY_10MIN.name, required=True, key="kpi_view",
+    )
+    st.space("stretch")
+    hours = hours_stepper()
+    cities = city_picker()
 
 if not cities:
     state("empty", "Aucune ville sélectionnée", "Choisissez au moins une ville.")

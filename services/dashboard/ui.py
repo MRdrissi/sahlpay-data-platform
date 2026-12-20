@@ -166,6 +166,21 @@ def apply_theme() -> None:
       .st-key-page_header {{ margin-bottom:1.25rem; }}
       .sp-page-title {{ display:flex; align-items:center; gap:.6rem; margin:0;
                         font-size:1.5rem; font-weight:700; color:{p['text']}; line-height:1.3; }}
+      .sp-field-label {{ font-size:14px; color:{p['text']}; margin-bottom:.35rem; }}
+      /* [-] 6 h [+] stepper */
+      .st-key-kpi_hours_stepper {{ border:1px solid {p['border']}; border-radius:.5rem;
+                                   height:2rem; box-sizing:border-box; flex-wrap:nowrap;
+                                   background:#fff; overflow:hidden; }}
+      .st-key-kpi_hours_stepper button {{ border:none; border-radius:0; min-height:0; height:calc(2rem - 2px);
+                                          padding:0 .65rem; background:transparent; }}
+      .st-key-kpi_hours_stepper button:hover:not(:disabled) {{ background:{p['primary']}14;
+                                                              color:{p['primary']}; }}
+      .sp-stepper-value {{ display:inline-block; min-width:3.25rem; text-align:center;
+                           font-weight:600; color:{p['text']}; font-variant-numeric:tabular-nums; }}
+      .st-key-kpi_all_cities {{ border-bottom:1px solid {p['border']}; padding-bottom:.6rem;
+                                 margin-bottom:.15rem; }}
+      .st-key-kpi_all_cities p {{ font-weight:600; }}
+      .st-key-kpi_cities_menu button {{ min-height:2rem; height:2rem; padding:0 .75rem; }}
       .sp-section {{ display:flex; align-items:center; gap:.5rem; margin:.25rem 0 .5rem;
                      font-size:1.15rem; font-weight:600; color:{p['text']}; }}
       .sp-card {{ border:1px solid {p['border']}; border-radius:.75rem; padding:1rem 1.1rem;
@@ -197,6 +212,11 @@ def page_header(title: str, icon_name: str, source_label: str) -> None:
                 f'<span class="sp-source">{icon("database", PALETTE["muted"], 15)}'
                 f"Source : {escape(source_label)}</span>"
             )
+
+
+def field_label(text: str) -> None:
+    """Label above a custom control, styled like Streamlit's widget labels."""
+    st.html(f'<div class="sp-field-label">{escape(text)}</div>')
 
 
 def section(title: str, icon_name: str, color: str = PALETTE["primary"]) -> None:
