@@ -33,6 +33,8 @@ def test_app_starts_in_fixture_mode_on_kpi_page(app_env):
     assert "activité des paiements par ville" in text
     assert "Événements" in text and "Taux de rejet" in text
     assert len(at.dataframe) == 1  # wallet sessions
+    assert [t.label.rsplit(": ", 1)[-1] for t in at.tabs] == [
+        "Villes", "Sessions de portefeuilles"]
 
 
 def test_kpi_sliding_view_and_city_filter(app_env):
@@ -111,3 +113,13 @@ def test_sidebar_lists_the_three_pages(app_env):
     at = run("anomalies")
     links = [link.proto.label for link in at.sidebar.get("page_link")]
     assert links == ["Indicateurs", "Anomalies", "Simulateur"]
+
+
+def test_city_and_window_filters_are_disabled_on_sessions_tab(app_env):
+    at = run()
+    popover = lambda: at.get("popover")[0].proto.popover  # noqa: E731
+    assert not popover().disabled
+    at.session_state["kpi_tab"] = ":material/account_balance_wallet: Sessions de portefeuilles"
+    at.run()
+    assert popover().disabled
+    assert at.segmented_control(key="kpi_view").disabled

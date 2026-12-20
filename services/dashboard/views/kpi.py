@@ -5,12 +5,19 @@ from datetime import datetime, timezone
 import pandas as pd
 import streamlit as st
 
+import charts
 import store
 from contracts import CITIES, KPI_CITY_10MIN, KPI_CITY_SLIDING, WALLET_SESSIONS
 from data_access import DataNotAvailable, LakeError
-from ui import (CITY_COLORS, PALETTE, field_label, integer, mad, percent, section,
+from ui import (PALETTE, field_label, integer, mad, percent,
                 stat_card, state)
 
+
+# Sized so that each tab fits a 1080p screen without scrolling.
+HEATMAP_ROW_PX = 18    # 10 cities: 180 px of cells
+BARS_HEIGHT = 120
+TOP_SESSIONS = 10
+TABLE_ROW_PX = 35
 
 VIEWS = {
     KPI_CITY_10MIN.name: "Fixes 10 min",
@@ -68,33 +75,17 @@ def city_panel(table_name: str, cities: list[str], hours: int) -> None:
         stat_card("Taux de rejet", percent(rejected * 100 / events if events else 0),
                   "circle-x", PALETTE["danger"], f"{integer(completed)} complétés")
 
-    left, right = st.columns([3, 2], gap="medium")
-    with left:
-        with st.container(border=True):
-            st.markdown("**Événements par ville**")
-            series = data.pivot_table(
-                index="window_start", columns="city", values="event_count", aggfunc="sum"
-            ).sort_index()
-            st.line_chart(
-                series, color=CITY_COLORS[:len(series.columns)],
-                x_label="Début de fenêtre (UTC)", y_label="Événements", height=320,
-            )
-    with right:
-        with st.container(border=True):
-            st.markdown("**Montant par ville, dernière fenêtre**")
-            by_city = latest.groupby("city", as_index=False)["total_mad"].sum()
-            st.bar_chart(
-                by_city, x="city", y="total_mad", color=PALETTE["amount"],
-                horizontal=True, sort="-total_mad",
-                x_label="MAD", y_label="", height=320,
-            )
-
     with st.container(border=True):
+        st.markdown("**Événements par ville**")
+        st.altair_chart(charts.events_heatmap(data, HEATMAP_ROW_PX), width="stretch")
+
+    left, right = st.columns(2, gap="medium")
+    with left, st.container(border=True):
+        st.markdown("**Montant par ville, dernière fenêtre**")
+        st.altair_chart(charts.amount_by_city(latest, BARS_HEIGHT), width="stretch")
+    with right, st.container(border=True):
         st.markdown("**Taux de rejet global (%)**")
-        overall = data.groupby("window_start")[["rejected_count", "event_count"]].sum()
-        rate = (overall["rejected_count"] * 100 / overall["event_count"]).rename("Taux de rejet")
-        st.area_chart(rate, color=PALETTE["danger"], x_label="Début de fenêtre (UTC)",
-                      y_label="%", height=200)
+        st.altair_chart(charts.rejection_rate(data, BARS_HEIGHT), width="stretch")
 
 
 def sessions_panel(hours: int) -> None:
@@ -113,34 +104,50 @@ def sessions_panel(hours: int) -> None:
         stat_card("Durée médiane", f"{data['session_duration_seconds'].median() / 60:.1f} min"
                   .replace(".", ","), "timer", PALETTE["violet"], "inactivité max 5 min")
 
-    top = data.sort_values(["event_count", "total_mad"], ascending=False).head(15)
+    top = data.sort_values(["event_count", "total_mad"], ascending=False).head(TOP_SESSIONS)
     top = top.assign(duration_min=top["session_duration_seconds"] / 60)
-    st.dataframe(
-        top,
-        hide_index=True,
-        column_order=["payer_wallet", "session_start", "duration_min", "event_count",
-                      "total_mad", "rejection_rate"],
-        column_config={
-            "payer_wallet": st.column_config.TextColumn("Portefeuille"),
-            "session_start": st.column_config.DatetimeColumn("Début (UTC)", format="DD/MM HH:mm"),
-            "duration_min": st.column_config.NumberColumn("Durée (min)", format="%.1f"),
-            "event_count": st.column_config.NumberColumn("Événements"),
-            "total_mad": st.column_config.NumberColumn("Montant (MAD)", format="%.2f"),
-            "rejection_rate": st.column_config.ProgressColumn(
-                "Taux de rejet", min_value=0, max_value=100, format="%.1f %%"),
-        },
-    )
+    with st.container(border=True):
+        st.markdown(f"**{len(top)} sessions les plus actives**")
+        st.dataframe(
+            top,
+            hide_index=True,
+            height=TABLE_ROW_PX * (len(top) + 1) + 3,  # header + rows, no inner scroll
+            column_order=["payer_wallet", "session_start", "duration_min", "event_count",
+                          "total_mad", "rejection_rate"],
+            column_config={
+                "payer_wallet": st.column_config.TextColumn("Portefeuille"),
+                "session_start": st.column_config.DatetimeColumn("Début (UTC)", format="DD/MM HH:mm"),
+                "duration_min": st.column_config.NumberColumn("Durée (min)", format="%.1f"),
+                "event_count": st.column_config.NumberColumn("Événements"),
+                "total_mad": st.column_config.NumberColumn("Montant (MAD)", format="%.2f"),
+                "rejection_rate": st.column_config.ProgressColumn(
+                    "Taux de rejet", min_value=0, max_value=100, format="%.1f %%"),
+            },
+        )
 
 
-@st.fragment(run_every=store.REFRESH_SECONDS)
-def live_panels(table_name: str, cities: list[str], hours: int) -> None:
-    city_panel(table_name, cities, hours)
-    section("Sessions de portefeuilles les plus actives", "wallet")
-    sessions_panel(hours)
+def refreshed_caption() -> None:
     st.caption(
         f"Mis à jour à {datetime.now(timezone.utc):%H:%M:%S} UTC · "
         f"actualisation automatique toutes les {store.REFRESH_SECONDS} s"
     )
+
+
+# One fragment per tab: each refreshes on its own, and the tab bar (outside
+# the fragments) keeps the selected tab across refreshes.
+@st.fragment(run_every=store.REFRESH_SECONDS)
+def live_cities(table_name: str, cities: list[str], hours: int) -> None:
+    if not cities:
+        state("empty", "Aucune ville sélectionnée", "Choisissez au moins une ville.")
+        return
+    city_panel(table_name, cities, hours)
+    refreshed_caption()
+
+
+@st.fragment(run_every=store.REFRESH_SECONDS)
+def live_sessions(hours: int) -> None:
+    sessions_panel(hours)
+    refreshed_caption()
 
 
 MIN_HOURS, MAX_HOURS = 1, 24
@@ -195,30 +202,38 @@ def hours_stepper() -> int:
     return hours
 
 
-def city_picker() -> list[str]:
+def city_picker(disabled: bool) -> list[str]:
     """Drop-down menu of checkboxes, with "Toutes les villes" on top."""
     cities = [c for c in CITIES if st.session_state[city_key(c)]]
     with st.container(key="kpi_cities_box", width="content", gap=None):
         field_label("Villes")
         with st.popover(cities_label(cities), icon=":material/location_on:",
-                        key="kpi_cities_menu"):
+                        key="kpi_cities_menu", disabled=disabled):
             st.checkbox("Toutes les villes", key=ALL_CITIES, on_change=toggle_all_cities)
             for city in CITIES:
                 st.checkbox(city, key=city_key(city), on_change=toggle_city)
     return cities
 
 
+CITIES_TAB = ":material/location_city: Villes"
+SESSIONS_TAB = ":material/account_balance_wallet: Sessions de portefeuilles"
+
 init_controls()
+# The tab bar comes after the controls: its value is the tab selected at the
+# previous run (switching tab reruns the page). Sessions ignore the cities
+# and the window type.
+on_sessions = st.session_state.get("kpi_tab") == SESSIONS_TAB
 with st.container(key="kpi_controls", horizontal=True, vertical_alignment="bottom", gap="medium"):
     view = st.segmented_control(
         "Fenêtres", list(VIEWS), format_func=VIEWS.get,
-        default=KPI_CITY_10MIN.name, required=True, key="kpi_view",
+        default=KPI_CITY_10MIN.name, required=True, key="kpi_view", disabled=on_sessions,
     )
     st.space("stretch")
     hours = hours_stepper()
-    cities = city_picker()
+    cities = city_picker(disabled=on_sessions)
 
-if not cities:
-    state("empty", "Aucune ville sélectionnée", "Choisissez au moins une ville.")
-else:
-    live_panels(view, cities, hours)
+cities_tab, sessions_tab = st.tabs([CITIES_TAB, SESSIONS_TAB], key="kpi_tab", on_change="rerun")
+with cities_tab:
+    live_cities(view, cities, hours)
+with sessions_tab:
+    live_sessions(hours)

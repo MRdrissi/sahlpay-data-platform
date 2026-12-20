@@ -28,13 +28,6 @@ PALETTE = {
     "surface": "#f8fafc",
 }
 
-# Ten cities, distinct and calm colours (charts).
-CITY_COLORS = [
-    "#2563eb", "#059669", "#d97706", "#7c3aed", "#e11d48",
-    "#0891b2", "#65a30d", "#db2777", "#475569", "#ca8a04",
-]
-
-
 def icon_uri(name: str, color: str = "#0f172a") -> str:
     """Lucide icon (assets/icons, ISC license) recoloured, as a data URI:
     st.html sanitises inline <svg>, so the reference app's technique
@@ -162,10 +155,46 @@ def apply_theme() -> None:
     p = PALETTE
     st.html(f"""
     <style>
-      [data-testid="stMainBlockContainer"] {{ padding-top: 2rem; max-width: 1280px; }}
+      [data-testid="stMainBlockContainer"] {{ padding-top: 2rem !important; padding-bottom: 1.5rem !important;
+                                               max-width: 1280px; }}
       .st-key-page_header {{ margin-bottom:1.25rem; }}
       .sp-page-title {{ display:flex; align-items:center; gap:.6rem; margin:0;
                         font-size:1.5rem; font-weight:700; color:{p['text']}; line-height:1.3; }}
+      /* Charts and tables: no hover tooltip, only the fullscreen button (and
+         its "close" twin in fullscreen), always shown, icon only. */
+      .stElementContainer:has([data-testid="stVegaLiteChart"], [data-testid="stDataFrame"])
+        [data-testid="stElementToolbarButton"]:not(:has([aria-label="Fullscreen"],
+        [aria-label="Close fullscreen"])) {{ display:none; }}
+      /* The button is pinned to the top-right corner of the chart card (the
+         bordered container), on the title row, instead of floating above
+         the chart itself. */
+      [data-testid="stVerticalBlock"]:has(> .stElementContainer
+        :is([data-testid="stVegaLiteChart"], [data-testid="stDataFrame"])) {{ position:relative; }}
+      .stElementContainer:has([data-testid="stVegaLiteChart"], [data-testid="stDataFrame"]),
+      .stElementContainer:has([data-testid="stVegaLiteChart"], [data-testid="stDataFrame"])
+        [data-testid="stFullScreenFrame"] > div {{ position:static !important; }}
+      /* Streamlit shows the toolbar only on hover (opacity 0, z-index 0). */
+      .stElementContainer:has([data-testid="stVegaLiteChart"], [data-testid="stDataFrame"])
+        [data-testid="stElementToolbar"] {{ opacity:1 !important; z-index:5 !important;
+          top:.6rem !important; right:.6rem !important; padding:0 !important; }}
+      .stElementContainer:has([data-testid="stVegaLiteChart"], [data-testid="stDataFrame"])
+        [data-testid="stElementToolbarButtonContainer"] {{ box-shadow:none !important;
+          background:transparent !important; }}
+      .stElementContainer:has([data-testid="stVegaLiteChart"], [data-testid="stDataFrame"])
+        [data-testid="stElementToolbar"] button {{ color:{p['muted']}; border:none;
+          background:transparent; }}
+      .stElementContainer:has([data-testid="stVegaLiteChart"], [data-testid="stDataFrame"])
+        [data-testid="stElementToolbar"] button:hover {{ color:{p['primary']};
+          background:transparent; }}
+      .stElementContainer:has([data-testid="stVegaLiteChart"], [data-testid="stDataFrame"])
+        [data-testid="stElementToolbar"] button svg {{ width:1.25rem; height:1.25rem; }}
+      /* In fullscreen the button is larger, and Streamlit's transparent app
+         header (fixed, on top) is hidden: it covered the button and took
+         the click. */
+      .stElementContainer [aria-label="Close fullscreen"] svg {{ width:1.6rem !important;
+                                                                height:1.6rem !important; }}
+      body:has([aria-label="Close fullscreen"]) [data-testid="stHeader"] {{ display:none !important; }}
+      [data-baseweb="tooltip"], [data-testid="stTooltipContent"] {{ display:none !important; }}
       .sp-field-label {{ font-size:14px; color:{p['text']}; margin-bottom:.35rem; }}
       /* [-] 6 h [+] stepper */
       .st-key-kpi_hours_stepper {{ border:1px solid {p['border']}; border-radius:.5rem;
@@ -183,7 +212,7 @@ def apply_theme() -> None:
       .st-key-kpi_cities_menu button {{ min-height:2rem; height:2rem; padding:0 .75rem; }}
       .sp-section {{ display:flex; align-items:center; gap:.5rem; margin:.25rem 0 .5rem;
                      font-size:1.15rem; font-weight:600; color:{p['text']}; }}
-      .sp-card {{ border:1px solid {p['border']}; border-radius:.75rem; padding:1rem 1.1rem;
+      .sp-card {{ border:1px solid {p['border']}; border-radius:.75rem; padding:.8rem 1.1rem;
                   background:#fff; height:100%; }}
       .sp-card-head {{ display:flex; align-items:center; gap:.5rem; color:{p['muted']};
                        font-size:.9rem; }}
