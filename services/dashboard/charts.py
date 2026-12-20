@@ -111,3 +111,77 @@ def rejection_rate(data: pd.DataFrame, height: int) -> alt.Chart:
         y2=alt.datum(0),
         tooltip=tooltip(**{"Heure": "time_text", "Taux de rejet": "rate_text"}),
     )
+
+
+# Display names of the merchant categories (producer/config.py).
+CATEGORY_LABELS = {
+    "epicerie": "Épicerie", "carburant": "Carburant", "telecom": "Télécom",
+    "restauration": "Restauration", "pharmacie": "Pharmacie", "e-commerce": "E-commerce",
+}
+
+
+def by_category(data: pd.DataFrame) -> pd.DataFrame:
+    """Totals per category over all windows and selected cities."""
+
+    totals = data.groupby("merchant_category", as_index=False)[
+        ["event_count", "total_mad", "rejected_count"]
+    ].sum()
+    totals["label"] = totals["merchant_category"].map(CATEGORY_LABELS).fillna(
+        totals["merchant_category"])
+    totals["rate"] = totals["rejected_count"] * 100 / totals["event_count"]
+    totals["amount_text"] = totals["total_mad"].map(mad)
+    totals["rate_text"] = totals["rate"].map(percent)
+    totals["events_text"] = totals["event_count"].map(integer)
+    return totals
+
+
+def category_city_heatmap(data: pd.DataFrame, row_px: int) -> alt.Chart:
+    """Categories x cities, darker cell = larger amount collected."""
+
+    cells = data.groupby(["merchant_category", "city"], as_index=False)[
+        ["event_count", "total_mad"]
+    ].sum()
+    cells = cells.assign(
+        label=cells["merchant_category"].map(CATEGORY_LABELS).fillna(cells["merchant_category"]),
+        amount_text=cells["total_mad"].map(mad),
+        events_text=cells["event_count"].map(integer),
+    )
+    return alt.Chart(cells, height=alt.Step(row_px)).mark_rect(
+        stroke="#ffffff", strokeWidth=1,
+    ).encode(
+        x=alt.X("city:N", title=None, sort="ascending",
+                axis=alt.Axis(labelAngle=0, labelOverlap=False, orient="top")),
+        y=alt.Y("label:N", title=None, sort="ascending",
+                axis=alt.Axis(labelOverlap=False, labelFontSize=11)),
+        color=alt.Color(
+            "total_mad:Q", title="MAD", scale=alt.Scale(range=HEAT_RANGE),
+            legend=alt.Legend(orient="right", format="~s",
+                              gradientLength=row_px * cells["label"].nunique()),
+        ),
+        tooltip=tooltip(**{"Catégorie": "label", "Ville": "city", "Montant": "amount_text",
+                           "Paiements": "events_text"}),
+    )
+
+
+def amount_by_category(data: pd.DataFrame, height: int) -> alt.Chart:
+    """Vertical bars, one per category, largest first."""
+
+    return alt.Chart(by_category(data), height=height).mark_bar(
+        color=PALETTE["amount"], cornerRadiusTopLeft=3, cornerRadiusTopRight=3,
+    ).encode(
+        x=alt.X("label:N", sort="-y", title=None, axis=alt.Axis(labelAngle=0, labelOverlap=False)),
+        y=alt.Y("total_mad:Q", title="MAD", axis=alt.Axis(format="~s")),
+        tooltip=tooltip(**{"Catégorie": "label", "Montant": "amount_text"}),
+    )
+
+
+def rejection_by_category(data: pd.DataFrame, height: int) -> alt.Chart:
+    """Vertical bars: rejected / payments per category."""
+
+    return alt.Chart(by_category(data), height=height).mark_bar(
+        color=PALETTE["danger"], cornerRadiusTopLeft=3, cornerRadiusTopRight=3,
+    ).encode(
+        x=alt.X("label:N", sort="-y", title=None, axis=alt.Axis(labelAngle=0, labelOverlap=False)),
+        y=alt.Y("rate:Q", title="%"),
+        tooltip=tooltip(**{"Catégorie": "label", "Taux de rejet": "rate_text"}),
+    )

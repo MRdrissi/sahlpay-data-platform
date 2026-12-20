@@ -182,11 +182,12 @@ class TestUS21GoldPipeline(unittest.TestCase):
 
         self.assertEqual(
             sorted(queries),
-            ["kpi_city_10min", "kpi_city_sliding", "wallet_sessions"],
+            ["kpi_city_10min", "kpi_city_category_10min",
+             "kpi_city_sliding", "wallet_sessions"],
         )
         self.assertTrue(all(q.isActive for q in queries.values()))
         self.assertEqual(
-            len({q.id for q in queries.values()}), 3
+            len({q.id for q in queries.values()}), 4
         )
 
     def test_gold_contents_equal_expected_kpis(self):

@@ -296,16 +296,17 @@ def apply_theme() -> None:
     """)
 
 
-def page_header(title: str, icon_name: str, source_label: str) -> None:
-    """Page title with its icon, and the data source on the same row."""
+def page_header(title: str, icon_name: str, tag: str, tag_icon: str) -> None:
+    """Page title with its icon, and a tag on the same row: the processing
+    mode of the page (streaming or batch) or its data source."""
     with st.container(key="page_header", horizontal=True, vertical_alignment="center"):
         with st.container():
             st.html(f'<div class="sp-page-title">{icon(icon_name, PALETTE["primary"], 24)}'
                     f"{escape(title)}</div>")
         with st.container(width="content"):
             st.html(
-                f'<span class="sp-source">{icon("database", PALETTE["muted"], 15)}'
-                f"Source : {escape(source_label)}</span>"
+                f'<span class="sp-source">{icon(tag_icon, PALETTE["muted"], 15)}'
+                f"{escape(tag)}</span>"
             )
 
 

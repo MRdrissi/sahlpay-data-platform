@@ -13,7 +13,9 @@ from contracts import (
     CITIES,
     GRAPH_ANALYSIS,
     KPI_CITY_10MIN,
+    KPI_CITY_CATEGORY,
     KPI_CITY_SLIDING,
+    MERCHANT_CATEGORIES,
     TABLES,
     WALLET_SESSIONS,
     schema_mismatches,
@@ -24,6 +26,8 @@ from conftest import REPO_ROOT
 KPI_CONTRACT = REPO_ROOT / "spark" / "streaming" / "us20_kpi_contract.py"
 GOLD_DELTA = REPO_ROOT / "spark" / "streaming" / "us21_gold_delta.py"
 CLEANING = REPO_ROOT / "spark" / "batch" / "us12_cleaning.py"
+CATEGORY_KPI = REPO_ROOT / "spark" / "streaming" / "category_kpi.py"
+PRODUCER_CONFIG = REPO_ROOT / "producer" / "config.py"
 
 
 def _spark_type(node, constants) -> pa.DataType:
@@ -40,10 +44,16 @@ def _spark_type(node, constants) -> pa.DataType:
 
 
 def spark_schemas() -> dict[str, pa.Schema]:
-    """StructType schemas of us20_kpi_contract.py, read without pyspark."""
+    """StructType schemas of us20_kpi_contract.py and category_kpi.py,
+    read without pyspark."""
 
-    tree = ast.parse(KPI_CONTRACT.read_text(encoding="utf-8"))
     constants, field_groups, schemas = {}, {}, {}
+    for path in (KPI_CONTRACT, CATEGORY_KPI):
+        _collect(ast.parse(path.read_text(encoding="utf-8")), constants, field_groups, schemas)
+    return schemas
+
+
+def _collect(tree, constants, field_groups, schemas) -> None:
 
     def fields(elements):
         out = []
@@ -64,13 +74,13 @@ def spark_schemas() -> dict[str, pa.Schema]:
             field_groups[name] = fields(value.elts)
         elif isinstance(value, ast.Call) and getattr(value.func, "id", "") == "StructType":
             schemas[name] = pa.schema(fields(value.args[0].elts))
-    return schemas
 
 
 @pytest.mark.parametrize("spark_name, spec", [
     ("KPI_CITY_TUMBLING_SCHEMA", KPI_CITY_10MIN),
     ("KPI_CITY_SLIDING_SCHEMA", KPI_CITY_SLIDING),
     ("WALLET_SESSION_SCHEMA", WALLET_SESSIONS),
+    ("KPI_CITY_CATEGORY_SCHEMA", KPI_CITY_CATEGORY),
 ])
 def test_gold_schemas_match_spark_contract(spark_name, spec):
     expected = spark_schemas()[spark_name]
@@ -80,9 +90,18 @@ def test_gold_schemas_match_spark_contract(spark_name, spec):
 
 def test_gold_paths_match_spark_writer():
     source = GOLD_DELTA.read_text(encoding="utf-8")
-    for spec in (KPI_CITY_10MIN, KPI_CITY_SLIDING, WALLET_SESSIONS):
+    for spec in (KPI_CITY_10MIN, KPI_CITY_SLIDING, WALLET_SESSIONS, KPI_CITY_CATEGORY):
         assert f'"{spec.name}/"' in source
         assert spec.path == f"gold/{spec.name}"
+
+
+def test_categories_match_producer():
+    tree = ast.parse(PRODUCER_CONFIG.read_text(encoding="utf-8"))
+    for statement in tree.body:
+        if isinstance(statement, ast.Assign) and statement.targets[0].id == "CATEGORIES":
+            assert ast.literal_eval(statement.value) == MERCHANT_CATEGORIES
+            return
+    pytest.fail("CATEGORIES not found")
 
 
 def test_cities_match_silver_rules():

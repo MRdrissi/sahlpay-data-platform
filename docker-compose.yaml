@@ -266,6 +266,8 @@ services:
   dashboard:
     build:
       context: services/dashboard
+      additional_contexts:
+        graph: ./graph
     image: sahlpay-dashboard:1.0.0
     hostname: dashboard
     environment:
@@ -282,6 +284,99 @@ services:
     depends_on:
       minio:
         condition: service_started
+    networks:
+      - sahlpay-network
+
+
+  # ---------- End-to-end pipeline (profile "pipeline") ----------
+  # docker compose --profile pipeline up -d
+  # producer -> Kafka -> silver-stream -> Silver -> gold-stream -> Gold (Delta)
+
+  producer:
+    build:
+      context: producer
+    image: sahlpay-producer:1.0.0
+    profiles: ["pipeline"]
+    volumes:
+      - ./data/merchants.json:/app/data/merchants.json:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+      silver-stream:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - sahlpay-network
+
+  silver-stream:
+    image: sahlpay-jupyter:spark-3.5.7
+    profiles: ["pipeline"]
+    hostname: silver-stream
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      PYTHONPATH: /home/spark:/opt/spark/python
+    volumes:
+      - ./spark:/home/spark/spark:ro
+      - ./infrastructure/spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - ivy_cache:/home/spark/.ivy2
+    entrypoint: ["/opt/spark/bin/spark-submit"]
+    command:
+      - --master
+      - spark://spark-master:7077
+      - --conf
+      - spark.driver.host=silver-stream
+      - --conf
+      - spark.ui.showConsoleProgress=false
+      - --total-executor-cores
+      - "2"
+      - --executor-memory
+      - 1g
+      - /home/spark/spark/streaming/run_silver_stream.py
+      - --duration
+      - "0"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      spark-master:
+        condition: service_started
+      minio:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - sahlpay-network
+
+  gold-stream:
+    image: sahlpay-jupyter:spark-3.5.7
+    profiles: ["pipeline"]
+    hostname: gold-stream
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      PYTHONPATH: /home/spark:/opt/spark/python
+    volumes:
+      - ./spark:/home/spark/spark:ro
+      - ./infrastructure/spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - ivy_cache:/home/spark/.ivy2
+    entrypoint: ["/opt/spark/bin/spark-submit"]
+    command:
+      - --master
+      - spark://spark-master:7077
+      - --conf
+      - spark.driver.host=gold-stream
+      - --conf
+      - spark.ui.showConsoleProgress=false
+      - --total-executor-cores
+      - "2"
+      - --executor-memory
+      - 1g
+      - /home/spark/spark/streaming/run_us21_gold.py
+      - --duration
+      - "0"
+    depends_on:
+      silver-stream:
+        condition: service_started
+    restart: unless-stopped
     networks:
       - sahlpay-network
 

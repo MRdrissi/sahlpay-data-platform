@@ -28,10 +28,13 @@ from contracts import (
     GRAPH_ANALYSIS,
     GRAPH_ANALYSIS_SCHEMA,
     KPI_CITY_10MIN,
+    KPI_CITY_CATEGORY,
+    KPI_CITY_CATEGORY_SCHEMA,
     KPI_CITY_SCHEMA,
+    MERCHANT_CATEGORIES,
     KPI_CITY_SLIDING,
     SHARED_DEVICE,
-    SIMULATED_RULE_VERSION,
+    RULE_VERSION,
     TRANSFER_CYCLE,
     WALLET_SESSION_SCHEMA,
     WALLET_SESSIONS,
@@ -80,6 +83,25 @@ def city_windows(size: timedelta, step: timedelta, seed: int) -> pa.Table:
             })
         start += step
     return pa.Table.from_pylist(rows, schema=KPI_CITY_SCHEMA)
+
+
+def city_category_windows(seed: int = 4) -> pa.Table:
+    rng = random.Random(seed)
+    rows = []
+    start = END - timedelta(hours=HOURS)
+    while start < END:
+        for city in CITIES:
+            for category in MERCHANT_CATEGORIES:
+                events = max(1, round(CITY_WEIGHT[city] * rng.uniform(0.3, 1.4)))
+                rows.append({
+                    "window_start": start,
+                    "window_end": start + timedelta(minutes=10),
+                    "city": city,
+                    "merchant_category": category,
+                    **_metrics(rng, events),
+                })
+        start += timedelta(minutes=10)
+    return pa.Table.from_pylist(rows, schema=KPI_CITY_CATEGORY_SCHEMA)
 
 
 def wallet_sessions(seed: int = 3) -> pa.Table:
@@ -153,7 +175,7 @@ def anomalies() -> pa.Table:
         },
     ]
     for row in rows:
-        row.update(rule_version=SIMULATED_RULE_VERSION, detected_at=detected)
+        row.update(rule_version=RULE_VERSION, detected_at=detected)
     return pa.Table.from_pylist(rows, schema=GRAPH_ANALYSIS_SCHEMA)
 
 
@@ -168,6 +190,7 @@ def generate(root: Path = DEFAULT_ROOT) -> Path:
         KPI_CITY_10MIN: city_windows(timedelta(minutes=10), timedelta(minutes=10), 1),
         KPI_CITY_SLIDING: city_windows(timedelta(minutes=10), timedelta(minutes=5), 2),
         WALLET_SESSIONS: wallet_sessions(),
+        KPI_CITY_CATEGORY: city_category_windows(),
     }
     for spec, table in tables.items():
         write_deltalake(str(root / spec.path), table, mode="overwrite")

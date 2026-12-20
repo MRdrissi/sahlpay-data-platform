@@ -3,11 +3,12 @@ subgraph of a case in a dialog."""
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 import store
 from contracts import ANOMALY_TYPES, COLLECTOR, SHARED_DEVICE, TRANSFER_CYCLE
 from data_access import DataNotAvailable, LakeError
-from graph_view import NODE_STYLE, describe, to_dot
+from graph_view import FOCUS_COLOR, WALLET_COLOR, describe, mermaid_code, mermaid_page
 from ui import PALETTE, checklist_menu, count_card, state
 
 
@@ -48,14 +49,17 @@ def summary(data: pd.DataFrame) -> None:
                        icon_name, color, description)
 
 
+SUBGRAPH_HEIGHT = 350
+
+
 def legend() -> str:
-    colour = {prefix: border for prefix, (_, _, border) in NODE_STYLE.items()}
-    span = lambda prefix, text: (  # noqa: E731
-        f'<b style="color:{colour[prefix]}">{text}</b>')
+    span = lambda colour, text: f'<b style="color:{colour}">{text}</b>'  # noqa: E731
     return (
-        f'<div class="sp-legend">Portefeuilles {span("W-", "en bleu")}, appareils '
-        f'{span("D-", "en orange")}, commerçants {span("M-", "en vert")} ; '
-        "l'entité signalée est entourée d'un trait épais.</div>"
+        f'<div class="sp-legend">Entité signalée {span(FOCUS_COLOR, "en vert foncé")}, '
+        f'portefeuilles membres {span(WALLET_COLOR, "en bleu")} ; chaque flèche cumule '
+        "les transactions d'une arête (nombre et montant). Au plus cinq membres sont "
+        "affichés, les plus actifs. Un signalement est une piste à examiner, "
+        "pas une preuve de fraude.</div>"
     )
 
 
@@ -70,11 +74,11 @@ def show_case(row: pd.Series) -> None:
     def body() -> None:
         members, edges = list(row["members"]), list(row["edges"])
         st.caption(f"Détecté le {row['detected_at']:%d/%m/%Y à %H:%M} UTC · "
-                   f"score {row['score']:g}")
+                   f"score {row['score']:.2f}")
         st.markdown(describe(row["anomaly_type"], row["entity_id"], members, edges))
-        # Natural size, centred: the same text size in every subgraph.
-        with st.container(key="anomaly_subgraph", horizontal_alignment="center"):
-            st.graphviz_chart(to_dot(row["entity_id"], members, edges), width="content")
+        # EPIC-06 Mermaid subgraph, natural size, centred.
+        with st.container(key="anomaly_subgraph"):
+            components.html(mermaid_page(mermaid_code(row)), height=SUBGRAPH_HEIGHT)
         st.html(legend())
 
     st.dialog(f"{type_label(row['anomaly_type'])} · {row['entity_id']}", width="large",
@@ -140,7 +144,7 @@ if data is not None:
                 column_config={
                     "type_label": st.column_config.TextColumn("Type"),
                     "entity_id": st.column_config.TextColumn("Entité"),
-                    "score": st.column_config.NumberColumn("Score", format="%g"),
+                    "score": st.column_config.NumberColumn("Score", format="%.2f"),
                     "member_count": st.column_config.NumberColumn("Membres"),
                     "edge_count": st.column_config.NumberColumn("Relations"),
                     "detected_at": st.column_config.DatetimeColumn(

@@ -46,36 +46,6 @@ def backend_status() -> bool:
     return True
 
 
-# Mock data, until EPIC-06 is fully integrated: each session starts with two
-# example payments sent through the backend, so the list is never empty.
-# (body, statuses applied after creation)
-EXAMPLES = [
-    ({"type": "P2M", "payer_wallet": "W-10001", "payee_id": "M-002", "device_id": "D-10001",
-      "city": "Casablanca", "channel": "APP", "amount_mad": 125.50},
-     ["AUTHORIZED", "COMPLETED"]),
-    ({"type": "P2P", "payer_wallet": "W-10002", "payee_id": "W-10003", "device_id": "D-10002",
-      "city": "Rabat", "channel": "USSD", "amount_mad": 80.00},
-     []),
-]
-
-
-def seed_examples() -> None:
-    """Once per session; a backend error leaves the list as it is."""
-
-    if st.session_state.get("sim_seeded"):
-        return
-    st.session_state["sim_seeded"] = True
-    transactions = st.session_state.setdefault("sim_transactions", {})
-    try:
-        for body, statuses in EXAMPLES:
-            tx = client().create_transaction(body)
-            for status in statuses:
-                tx = client().change_status(tx["tx_id"], status)
-            transactions[tx["tx_id"]] = tx
-    except BackendError:
-        pass
-
-
 def creation_form() -> None:
     with st.container(border=True):
         st.markdown("**Nouveau paiement**")
@@ -344,7 +314,6 @@ CREATE_TAB = ":material/add_card: Création"
 PAYMENTS_TAB = ":material/receipt_long: Paiements de cette session"
 
 if backend_status():
-    seed_examples()
     create, payments = st.tabs([CREATE_TAB, PAYMENTS_TAB], key="sim_tab", on_change="rerun")
     with create:
         creation_form()
