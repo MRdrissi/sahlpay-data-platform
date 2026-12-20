@@ -137,9 +137,25 @@ def apply_rules(
     )
 
 
+def detector_outputs(graph: GraphFrame, cache: bool = False) -> tuple:
+    """US-24 detector outputs (edges, devices, collectors, cycles); no threshold involved.
+
+    With cache=True they are materialised once, so that many rule sets can be
+    applied cheaply (ST-27-03 sensitivity analysis).
+    """
+    outputs = (
+        graph.edges,
+        summarize_shared_devices(find_shared_device_pairs(graph)),
+        rank_collectors(graph),
+        find_transfer_cycles(graph),
+    )
+    if cache:
+        outputs = tuple(frame.cache() for frame in outputs)
+        for frame in outputs:
+            frame.count()
+    return outputs
+
+
 def detect_anomalies(graph: GraphFrame, rules: AnomalyRules = DEFAULT_RULES) -> DataFrame:
     """Run the US-24 detectors on the graph, then apply the US-27 rules."""
-    devices = summarize_shared_devices(find_shared_device_pairs(graph))
-    return apply_rules(
-        graph.edges, devices, rank_collectors(graph), find_transfer_cycles(graph), rules,
-    )
+    return apply_rules(*detector_outputs(graph), rules)
