@@ -1,0 +1,107 @@
+[
+  {
+    "anomaly_type": "shared_device",
+    "entity_id": "D-FRAUD-SHARED-000",
+    "members": [
+      "W-88001",
+      "W-88002",
+      "W-88003"
+    ],
+    "edges": [
+      {
+        "src": "W-88001",
+        "dst": "D-FRAUD-SHARED-000",
+        "relation": "USES_DEVICE",
+        "tx_count": 1,
+        "total_mad": 0.0
+      },
+      {
+        "src": "W-88002",
+        "dst": "D-FRAUD-SHARED-000",
+        "relation": "USES_DEVICE",
+        "tx_count": 1,
+        "total_mad": 0.0
+      },
+      {
+        "src": "W-88003",
+        "dst": "D-FRAUD-SHARED-000",
+        "relation": "USES_DEVICE",
+        "tx_count": 1,
+        "total_mad": 0.0
+      }
+    ],
+    "score": 1.0,
+    "rule_version": "us27-v1",
+    "detected_at": "2026-11-08T00:00:00Z"
+  },
+  {
+    "anomaly_type": "collector",
+    "entity_id": "W-88999",
+    "members": [
+      "W-88200",
+      "W-88201",
+      "W-88202"
+    ],
+    "edges": [
+      {
+        "src": "W-88200",
+        "dst": "W-88999",
+        "relation": "TRANSFERS_TO",
+        "tx_count": 1,
+        "total_mad": 10.0
+      },
+      {
+        "src": "W-88201",
+        "dst": "W-88999",
+        "relation": "TRANSFERS_TO",
+        "tx_count": 1,
+        "total_mad": 15.0
+      },
+      {
+        "src": "W-88202",
+        "dst": "W-88999",
+        "relation": "TRANSFERS_TO",
+        "tx_count": 1,
+        "total_mad": 20.0
+      }
+    ],
+    "score": 1.0,
+    "rule_version": "us27-v1",
+    "detected_at": "2026-11-08T00:00:00Z"
+  },
+  {
+    "anomaly_type": "transfer_cycle",
+    "entity_id": "W-88101",
+    "members": [
+      "W-88101",
+      "W-88102",
+      "W-88103"
+    ],
+    "edges": [
+      {
+        "src": "W-88101",
+        "dst": "W-88102",
+        "relation": "TRANSFERS_TO",
+        "tx_count": 2,
+        "total_mad": 240.0
+      },
+      {
+        "src": "W-88102",
+        "dst": "W-88103",
+        "relation": "TRANSFERS_TO",
+        "tx_count": 1,
+        "total_mad": 120.0
+      },
+      {
+        "src": "W-88103",
+        "dst": "W-88101",
+        "relation": "TRANSFERS_TO",
+        "tx_count": 1,
+        "total_mad": 120.0
+      }
+    ],
+    "score": 1.0,
+    "rule_version": "us27-v1",
+    "detected_at": "2026-11-08T00:00:00Z"
+  }
+]

@@ -1,0 +1,4 @@
+# Only the three small US-23 reference datasets are versioned.
+!/transactions.jsonl
+!/vertices.jsonl
+!/edges.jsonl
