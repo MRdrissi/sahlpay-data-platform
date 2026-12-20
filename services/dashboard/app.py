@@ -32,9 +32,9 @@ HEADINGS = {
 # Processing mode of each page (CdC: streaming KPIs, batch graph analysis),
 # with its Lucide icon.
 TAGS = {
-    "": ("Temps réel · Structured Streaming", "radio"),
-    "anomalies": ("Analyse batch · GraphFrames", "layers"),
-    "simulateur": ("API REST · PostgreSQL → Kafka", "send"),
+    "": ("Temps réel", "radio"),
+    "anomalies": ("Analyse batch", "layers"),
+    "simulateur": ("API REST", "send"),
 }
 page = st.navigation([page for page, _ in entries], position="hidden")
 sidebar(entries, page)

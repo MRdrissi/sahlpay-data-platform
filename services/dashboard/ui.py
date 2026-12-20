@@ -289,7 +289,9 @@ def apply_theme() -> None:
       .sp-state {{ display:flex; gap:.75rem; align-items:flex-start; border-radius:.75rem;
                    padding:1rem 1.1rem; border:1px solid; }}
       .sp-state b {{ display:block; margin-bottom:.15rem; }}
-      .sp-source {{ display:inline-flex; align-items:center; gap:.4rem; font-size:.85rem;
+      /* Same width on every page: only the text changes. */
+      .sp-source {{ display:inline-flex; align-items:center; justify-content:center;
+                    width:8.5rem; box-sizing:border-box; gap:.4rem; font-size:.85rem;
                     color:{p['muted']}; border:1px solid {p['border']}; border-radius:999px;
                     padding:.25rem .7rem; background:{p['surface']}; }}
     </style>

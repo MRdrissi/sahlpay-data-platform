@@ -33,7 +33,7 @@ def run(page: str | None = None) -> AppTest:
 def test_app_starts_in_fixture_mode_on_kpi_page(app_env):
     at = run()
     text = page_text(at)
-    assert "Temps réel · Structured Streaming" in text
+    assert "Temps réel" in text
     assert "activité des paiements par ville" in text
     assert "Événements" in text and "Taux de rejet" in text
     assert "dernière fenêtre close à 12:00 UTC" in text
@@ -89,7 +89,7 @@ def test_anomalies_page_shows_counts_and_table(app_env):
     assert "Appareil partagé" in text and "Cycle de transferts" in text and "Collecteur" in text
     assert "Signaux à investiguer" not in text and "Données simulées" not in text
     assert len(at.dataframe[0].value) == 4
-    assert "Analyse batch · GraphFrames" in text
+    assert "Analyse batch" in text
     assert "Structures inhabituelles détectées dans le graphe" in text
     assert not at.get("iframe")  # the subgraph opens on click only
 
