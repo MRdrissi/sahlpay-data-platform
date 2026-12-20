@@ -51,9 +51,21 @@ def test_amount_bars_are_vertical_and_sorted():
     assert spec["encoding"]["x"]["sort"] == "-y"
 
 
-def test_rejection_bars_start_from_zero():
+def test_bars_span_from_just_under_the_minimum_to_the_maximum():
     spec = charts.rejection_rate(windows(10), height=150).to_dict()
-    assert spec["encoding"]["y2"] == {"datum": 0}
+    low, high = spec["encoding"]["y"]["scale"]["domain"]
+    assert spec["encoding"]["y2"] == {"datum": low}
+    assert 0 <= low < 2 * 100 / 22 < 4 * 100 / 24 < high
+    spec = charts.amount_by_city(windows(10, count=1), height=150).to_dict()
+    assert spec["encoding"]["y"]["scale"]["domain"] == [95.0, 105.0]  # equal amounts
+
+
+def test_leading_nearly_empty_windows_are_dropped():
+    data = windows(10, count=5)
+    data.loc[data["window_start"] == data["window_start"].min(), "event_count"] = 1
+    kept = charts.active_windows(data)
+    assert kept["window_start"].nunique() == 4
+    assert charts.active_windows(windows(10))["window_start"].nunique() == 3
 
 
 def test_short_names_tell_every_city_apart():

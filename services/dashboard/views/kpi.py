@@ -85,7 +85,7 @@ def kpi_panel(dim: Dimension, view: str, chosen: list[str], hours: int) -> pd.Ti
     windows = fixed if view == FIXED else load(dim.tables[SLIDING], hours)
     if windows is None:
         return None
-    windows = select(windows, dim, chosen)
+    windows = charts.active_windows(select(windows, dim, chosen))
     if fixed.empty or windows.empty:
         state("empty", "Aucune donnée", "Aucune fenêtre pour la sélection.")
         return None
