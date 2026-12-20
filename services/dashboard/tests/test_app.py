@@ -39,7 +39,7 @@ def test_app_starts_in_fixture_mode_on_kpi_page(app_env):
 
 def test_kpi_sliding_view_and_city_filter(app_env):
     at = run()
-    at.checkbox(key="kpi_all_cities").uncheck().run()
+    at.checkbox(key="kpi_city_all").uncheck().run()
     at.checkbox(key="kpi_city_Rabat").check().run()
     at.segmented_control(key="kpi_view").set_value("kpi_city_sliding").run()
     assert not at.exception
@@ -59,30 +59,38 @@ def test_kpi_hours_stepper_stays_within_bounds(app_env):
 def test_all_cities_box_follows_individual_cities(app_env):
     at = run()
     at.checkbox(key="kpi_city_Rabat").uncheck().run()
-    assert not at.checkbox(key="kpi_all_cities").value
-    at.checkbox(key="kpi_all_cities").check().run()
+    assert not at.checkbox(key="kpi_city_all").value
+    at.checkbox(key="kpi_city_all").check().run()
     assert at.checkbox(key="kpi_city_Rabat").value
 
 
 def test_kpi_without_city_shows_empty_state(app_env):
     at = run()
-    at.checkbox(key="kpi_all_cities").uncheck().run()
+    at.checkbox(key="kpi_city_all").uncheck().run()
     assert "Aucune ville sélectionnée" in page_text(at)
 
 
-def test_anomalies_page_shows_signals_and_subgraph(app_env):
+def test_anomalies_page_shows_counts_and_table(app_env):
     at = run("anomalies")
     text = page_text(at)
-    assert "Signaux à investiguer" in text
     assert "Appareil partagé" in text and "Cycle de transferts" in text and "Collecteur" in text
-    table = at.dataframe[0].value
-    assert len(table) == 4
+    assert "Signaux à investiguer" not in text and "Données simulées" not in text
+    assert len(at.dataframe[0].value) == 4
+    assert not at.get("graphviz_chart")  # the subgraph opens on click only
+
+
+def test_selected_row_opens_its_subgraph(app_env):
+    at = run("anomalies")
+    at.session_state["anomaly_selected"] = 0
+    at.run()
     assert at.get("graphviz_chart")
+    assert "en boucle" in page_text(at)  # first row: the W-88101 transfer cycle
 
 
 def test_anomaly_type_filter(app_env):
     at = run("anomalies")
-    at.pills(key="anomaly_types").set_value(["collector"]).run()
+    at.checkbox(key="anomaly_type_all").uncheck().run()
+    at.checkbox(key="anomaly_type_collector").check().run()
     assert list(at.dataframe[0].value["anomaly_type"]) == ["collector"]
 
 

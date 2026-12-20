@@ -206,10 +206,34 @@ def apply_theme() -> None:
                                                               color:{p['primary']}; }}
       .sp-stepper-value {{ display:inline-block; min-width:3.25rem; text-align:center;
                            font-weight:600; color:{p['text']}; font-variant-numeric:tabular-nums; }}
-      .st-key-kpi_all_cities {{ border-bottom:1px solid {p['border']}; padding-bottom:.6rem;
-                                 margin-bottom:.15rem; }}
-      .st-key-kpi_all_cities p {{ font-weight:600; }}
-      .st-key-kpi_cities_menu button {{ min-height:2rem; height:2rem; padding:0 .75rem; }}
+      /* checklist_menu: the "all" box is bold and set apart */
+      [class*="_all_box"] {{ border-bottom:1px solid {p['border']}; padding-bottom:.6rem;
+                            margin-bottom:.15rem; }}
+      [class*="_all_box"] p {{ font-weight:600; }}
+      .sp-legend {{ font-size:.85rem; color:{p['muted']}; }}
+      /* Anomalies table: no fullscreen button, hand cursor over the rows. */
+      .st-key-anomaly_table_card [data-testid="stElementToolbar"] {{ display:none !important; }}
+      .st-key-anomaly_table_card [data-testid="stDataFrame"] canvas,
+      .st-key-anomaly_table_card [data-testid="stDataFrame"] .dvn-scroller {{ cursor:pointer !important; }}
+      /* Subgraph dialog: centred, about 80 % of the page, graph in the middle;
+         no fullscreen button (the dialog is already large). */
+      [data-testid="stDialog"] {{ align-items:center !important; }}
+      [data-testid="stDialog"] > div {{ width:80vw !important; max-width:80vw !important;
+                                       height:78vh; }}
+      [data-testid="stDialog"] [role="dialog"] {{ width:100%; height:100%; flex-direction:column; }}
+      [data-testid="stDialog"] [data-testid="stLayoutWrapper"]:has(.st-key-anomaly_subgraph) {{
+          flex:1; }}
+      [data-testid="stDialog"] [role="dialog"] > div:last-child {{ flex:1; display:flex;
+                                       flex-direction:column; overflow:auto; }}
+      [data-testid="stDialog"] [role="dialog"] > div:last-child > [data-testid="stVerticalBlock"] {{
+          flex:1; }}
+      .st-key-anomaly_subgraph {{ flex:1; justify-content:center; }}
+      [data-testid="stDialog"] [data-testid="stElementToolbar"] {{ display:none !important; }}
+      .sp-count-label {{ flex:1; }}
+      .sp-count-value {{ font-size:1.5rem; font-weight:700; line-height:1; }}
+      .sp-count-desc {{ font-size:.85rem; color:{p['muted']}; margin-top:.5rem; line-height:1.4;
+                        min-height:2.8em; }}
+      .st-key-kpi_city_menu button, .st-key-anomaly_type_menu button {{ min-height:2rem; height:2rem; padding:0 .75rem; }}
       .sp-section {{ display:flex; align-items:center; gap:.5rem; margin:.25rem 0 .5rem;
                      font-size:1.15rem; font-weight:600; color:{p['text']}; }}
       .sp-card {{ border:1px solid {p['border']}; border-radius:.75rem; padding:.8rem 1.1rem;
@@ -241,6 +265,62 @@ def page_header(title: str, icon_name: str, source_label: str) -> None:
                 f'<span class="sp-source">{icon("database", PALETTE["muted"], 15)}'
                 f"Source : {escape(source_label)}</span>"
             )
+
+
+def checklist_menu(label: str, options: list, *, key: str, all_label: str, icon_name: str,
+                   names: tuple[str, str], format_func=str, disabled: bool = False) -> list:
+    """Drop-down menu of checkboxes with an "all" box on top, under a field
+    label. Widget keys: {key}_all, {key}_{option}, popover {key}_menu.
+    names = (label when none is chosen, plural) for the button summary:
+    ("Aucune ville", "villes") gives "Aucune ville", "Rabat", "3 villes"."""
+
+    all_key = f"{key}_all"
+    option_key = lambda option: f"{key}_{option}"  # noqa: E731
+    st.session_state.setdefault(all_key, True)
+    for option in options:
+        st.session_state.setdefault(option_key(option), True)
+
+    def toggle_all() -> None:
+        for option in options:
+            st.session_state[option_key(option)] = st.session_state[all_key]
+
+    def toggle_one() -> None:
+        st.session_state[all_key] = all(st.session_state[option_key(o)] for o in options)
+
+    chosen = [o for o in options if st.session_state[option_key(o)]]
+    if len(chosen) == len(options):
+        summary = all_label
+    elif not chosen:
+        summary = names[0]
+    elif len(chosen) == 1:
+        summary = format_func(chosen[0])
+    else:
+        summary = f"{len(chosen)} {names[1]}"
+
+    with st.container(key=f"{key}_box", width="content", gap=None):
+        field_label(label)
+        with st.popover(summary, icon=icon_name, key=f"{key}_menu", disabled=disabled):
+            with st.container(key=f"{key}_all_box"):
+                st.checkbox(all_label, key=all_key, on_change=toggle_all)
+            for option in options:
+                st.checkbox(format_func(option), key=option_key(option), on_change=toggle_one)
+    return chosen
+
+
+def count_card(label: str, count: int, icon_name: str, color: str, description: str) -> None:
+    """Title and count on one row, a two-line description below: all cards
+    of a row keep the same height."""
+
+    st.html(f"""
+      <div class="sp-card sp-count-card">
+        <div class="sp-card-head">
+          <span class="sp-card-icon" style="background:{color}1a">{icon(icon_name, color, 18)}</span>
+          <span class="sp-count-label">{escape(label)}</span>
+          <span class="sp-count-value" style="color:{color}">{integer(count)}</span>
+        </div>
+        <div class="sp-count-desc">{escape(description)}</div>
+      </div>
+    """)
 
 
 def field_label(text: str) -> None:

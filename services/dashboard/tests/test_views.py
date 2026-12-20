@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 
 from backend_client import BackendClient, BackendError, _detail
-from graph_view import to_dot
+from graph_view import describe, to_dot
 
 
 def edge(src, dst, relation="TRANSFERS_TO", count=1, total="10"):
@@ -30,6 +30,28 @@ def test_large_star_is_bounded_and_merged():
     assert "+33 autres" in dot
     assert "33 tx" in dot and "165,00 MAD" in dot
     assert "rankdir=TB" in dot
+
+
+def test_cycle_description_follows_the_loop():
+    text = describe("transfer_cycle", "W-1", ["W-1", "W-2", "W-3"],
+                    [edge("W-2", "W-3", count=2), edge("W-1", "W-2", count=2),
+                     edge("W-3", "W-1", count=2)])
+    assert text == ("**3** portefeuilles se renvoient de l'argent en boucle : "
+                    "**W-1 → W-2 → W-3 → W-1**. **6** transferts pour **30,00 MAD** au total.")
+
+
+def test_collector_description_counts_payers_and_average():
+    payers = [f"W-{i}" for i in range(4)]
+    text = describe("collector", "W-99", payers, [edge(p, "W-99", total="5") for p in payers])
+    assert "**W-99** a reçu **4** petits transferts de **4** portefeuilles" in text
+    assert "**20,00 MAD** au total (**5,00 MAD** en moyenne)" in text
+
+
+def test_shared_device_description_counts_wallets():
+    wallets = [f"W-{i}" for i in range(16)]
+    text = describe("shared_device", "D-1", wallets,
+                    [edge(w, "D-1", relation="USES_DEVICE") for w in wallets])
+    assert text.startswith("L'appareil **D-1** est utilisé par **16** portefeuilles")
 
 
 def test_node_style_follows_the_id_prefix():

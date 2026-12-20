@@ -7,6 +7,8 @@ Node shape and colour follow the vertex type given by the id prefix
 
 from decimal import Decimal
 
+from contracts import COLLECTOR, SHARED_DEVICE, TRANSFER_CYCLE
+
 
 NODE_STYLE = {
     "W-": ("ellipse", "#dbeafe", "#2563eb"),   # wallet
@@ -92,3 +94,54 @@ def to_dot(entity_id: str, members, edges, max_nodes: int = 8) -> str:
 
     lines.append("}")
     return "\n".join(lines)
+
+
+# Plain-language explanation per anomaly type; {placeholders} are filled
+# with the figures of the case (bold in the page).
+DESCRIPTIONS = {
+    SHARED_DEVICE: (
+        "L'appareil {entity} est utilisé par {wallets} portefeuilles différents. "
+        "Plusieurs comptes sur un même appareil peuvent être contrôlés par une seule personne."
+    ),
+    TRANSFER_CYCLE: (
+        "{wallets} portefeuilles se renvoient de l'argent en boucle : {chain}. "
+        "{transfers} transferts pour {amount} au total."
+    ),
+    COLLECTOR: (
+        "Le portefeuille {entity} a reçu {transfers} petits transferts de {payers} "
+        "portefeuilles différents, pour {amount} au total ({average} en moyenne)."
+    ),
+}
+
+
+def _cycle(entity_id: str, edges) -> str:
+    """W-1 → W-2 → W-3 → W-1, following the transfers from the entity."""
+
+    next_of = {e["src"]: e["dst"] for e in edges if e["relation"] == "TRANSFERS_TO"}
+    chain, node = [entity_id], next_of.get(entity_id)
+    while node and node not in chain:
+        chain.append(node)
+        node = next_of.get(node)
+    return " → ".join(chain + ([node] if node == entity_id else []))
+
+
+def describe(anomaly_type: str, entity_id: str, members, edges) -> str:
+    """Markdown sentence explaining the case, figures in bold."""
+
+    template = DESCRIPTIONS.get(anomaly_type)
+    if template is None:
+        return ""
+    nodes = list(dict.fromkeys([entity_id, *members]))
+    transfers = [e for e in edges if e["relation"] == "TRANSFERS_TO"]
+    count = sum(int(e["tx_count"]) for e in transfers)
+    total = sum((Decimal(str(e["total_mad"])) for e in transfers), Decimal(0))
+    values = {
+        "entity": entity_id,
+        "wallets": len([n for n in nodes if n.startswith("W-")]),
+        "payers": len(nodes) - 1,
+        "chain": _cycle(entity_id, edges),
+        "transfers": count,
+        "amount": _amount(total),
+        "average": _amount(total / count) if count else _amount(0),
+    }
+    return template.format(**{k: f"**{v}**" for k, v in values.items()})

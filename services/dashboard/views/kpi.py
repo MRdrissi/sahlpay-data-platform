@@ -9,7 +9,7 @@ import charts
 import store
 from contracts import CITIES, KPI_CITY_10MIN, KPI_CITY_SLIDING, WALLET_SESSIONS
 from data_access import DataNotAvailable, LakeError
-from ui import (PALETTE, field_label, integer, mad, percent,
+from ui import (PALETTE, checklist_menu, field_label, integer, mad, percent,
                 stat_card, state)
 
 
@@ -151,40 +151,15 @@ def live_sessions(hours: int) -> None:
 
 
 MIN_HOURS, MAX_HOURS = 1, 24
-ALL_CITIES = "kpi_all_cities"
-
-
-def city_key(city: str) -> str:
-    return f"kpi_city_{city}"
 
 
 def init_controls() -> None:
     st.session_state.setdefault("kpi_hours", store.reader().config.kpi_hours)
-    st.session_state.setdefault(ALL_CITIES, True)
-    for city in CITIES:
-        st.session_state.setdefault(city_key(city), True)
 
 
 def shift_hours(delta: int) -> None:
     hours = st.session_state["kpi_hours"] + delta
     st.session_state["kpi_hours"] = min(MAX_HOURS, max(MIN_HOURS, hours))
-
-
-def toggle_all_cities() -> None:
-    for city in CITIES:
-        st.session_state[city_key(city)] = st.session_state[ALL_CITIES]
-
-
-def toggle_city() -> None:
-    st.session_state[ALL_CITIES] = all(st.session_state[city_key(c)] for c in CITIES)
-
-
-def cities_label(cities: list[str]) -> str:
-    if len(cities) == len(CITIES):
-        return "Toutes les villes"
-    if not cities:
-        return "Aucune ville"
-    return cities[0] if len(cities) == 1 else f"{len(cities)} villes"
 
 
 def hours_stepper() -> int:
@@ -202,19 +177,6 @@ def hours_stepper() -> int:
     return hours
 
 
-def city_picker(disabled: bool) -> list[str]:
-    """Drop-down menu of checkboxes, with "Toutes les villes" on top."""
-    cities = [c for c in CITIES if st.session_state[city_key(c)]]
-    with st.container(key="kpi_cities_box", width="content", gap=None):
-        field_label("Villes")
-        with st.popover(cities_label(cities), icon=":material/location_on:",
-                        key="kpi_cities_menu", disabled=disabled):
-            st.checkbox("Toutes les villes", key=ALL_CITIES, on_change=toggle_all_cities)
-            for city in CITIES:
-                st.checkbox(city, key=city_key(city), on_change=toggle_city)
-    return cities
-
-
 CITIES_TAB = ":material/location_city: Villes"
 SESSIONS_TAB = ":material/account_balance_wallet: Sessions de portefeuilles"
 
@@ -230,7 +192,10 @@ with st.container(key="kpi_controls", horizontal=True, vertical_alignment="botto
     )
     st.space("stretch")
     hours = hours_stepper()
-    cities = city_picker(disabled=on_sessions)
+    cities = checklist_menu(
+        "Villes", list(CITIES), key="kpi_city", all_label="Toutes les villes",
+        icon_name=":material/location_on:", names=("Aucune ville", "villes"), disabled=on_sessions,
+    )
 
 cities_tab, sessions_tab = st.tabs([CITIES_TAB, SESSIONS_TAB], key="kpi_tab", on_change="rerun")
 with cities_tab:
