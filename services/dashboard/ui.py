@@ -210,48 +210,39 @@ def apply_theme() -> None:
       [class*="_all_box"] {{ border-bottom:1px solid {p['border']}; padding-bottom:.6rem;
                             margin-bottom:.15rem; }}
       [class*="_all_box"] p {{ font-weight:600; }}
-      /* Simulator table: header of sort buttons, one line per payment. */
+      /* Simulator: one line per send. */
       .sp-cell {{ font-size:.85rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
       .sp-cell-strong {{ font-weight:600; }}
       .sp-muted {{ color:{p['muted']}; }}
       .sp-head {{ font-weight:600; color:{p['muted']}; }}
+      /* Pop-up (simulator sends): bottom right, in the primary colour. */
+      [data-testid="stToastContainer"] {{ top:auto !important; bottom:1.25rem !important;
+                                          right:1.25rem !important; left:auto !important; }}
+      [data-testid="stToast"] {{ background:{p['primary']} !important; color:#fff !important;
+                                 border:none !important; box-shadow:0 8px 24px rgba(15,23,42,.18) !important; }}
+      [data-testid="stToast"] p, [data-testid="stToast"] span,
+      [data-testid="stToast"] button {{ color:#fff !important; }}
+      /* Simulator [-] count [+]: the stepper above, with a typed count. */
+      .st-key-sim_count_stepper {{ border:1px solid {p['border']}; border-radius:.5rem;
+                                   height:2rem; box-sizing:border-box; flex-wrap:nowrap;
+                                   background:#fff; overflow:hidden; }}
+      .st-key-sim_count_stepper button {{ border:none; border-radius:0; min-height:0;
+                                          height:calc(2rem - 2px); padding:0 .65rem;
+                                          background:transparent; }}
+      .st-key-sim_count_stepper button:hover:not(:disabled) {{ background:{p['primary']}14;
+                                                              color:{p['primary']}; }}
+      .st-key-sim_count [data-testid="InputInstructions"],
+      .st-key-sim_count button {{ display:none !important; }}
+      .st-key-sim_count [data-testid="stNumberInputContainer"],
+      .st-key-sim_count [data-baseweb="input"], .st-key-sim_count [data-baseweb="base-input"],
+      .st-key-sim_count input {{ border:none !important; background:transparent !important;
+                                 height:calc(2rem - 2px); }}
+      .st-key-sim_count input {{ text-align:center; font-weight:600; padding:0 !important; }}
       .st-key-sim_table {{ padding:0 !important; overflow:hidden; }}
       .st-key-sim_head {{ background:{p['surface']}; border-bottom:1px solid {p['border']};
                           padding:.35rem .9rem; }}
-      .st-key-sim_head button {{ padding:0; min-height:0; gap:.15rem; }}
-      .st-key-sim_head button p {{ font-size:.85rem; font-weight:600; color:{p['muted']}; }}
-      .st-key-sim_head button:hover p {{ color:{p['primary']}; }}
       [class*="st-key-sim_row_"] {{ padding:.45rem .9rem; border-bottom:1px solid {p['border']}; }}
       [class*="st-key-sim_row_"]:last-child {{ border-bottom:none; }}
-      /* Status cell: the current status as a coloured chip; clicking it lists
-         the allowed transitions (neutral). */
-      [class*="st-key-sim_status_"] button {{ min-height:1.6rem; height:1.6rem; padding:0 .55rem;
-          border:none; font-size:.8rem; font-weight:500; }}
-      [class*="st-key-sim_status_"] button p {{ font-size:.8rem; }}
-      [class*="st-key-sim_status_INITIATED_"] button {{ background:{p['primary']}1a; }}
-      [class*="st-key-sim_status_INITIATED_"] button, [class*="st-key-sim_status_INITIATED_"] button p,
-      [class*="st-key-sim_status_INITIATED_"] button svg {{ color:{p['primary']} !important; }}
-      [class*="st-key-sim_status_AUTHORIZED_"] button {{ background:{p['violet']}1a; }}
-      [class*="st-key-sim_status_AUTHORIZED_"] button, [class*="st-key-sim_status_AUTHORIZED_"] button p,
-      [class*="st-key-sim_status_AUTHORIZED_"] button svg {{ color:{p['violet']} !important; }}
-      [class*="st-key-sim_status_COMPLETED_"] button {{ background:{p['success']}1a; }}
-      [class*="st-key-sim_status_COMPLETED_"] button, [class*="st-key-sim_status_COMPLETED_"] button p,
-      [class*="st-key-sim_status_COMPLETED_"] button svg {{ color:{p['success']} !important; }}
-      /* Transitions menu: compact list, as wide as its longest status. */
-      [data-testid="stPopoverBody"]:has([class*="st-key-sim_to_"]) {{
-          min-width:0 !important; width:auto !important; padding:.3rem !important; }}
-      [data-testid="stPopoverBody"]:has([class*="st-key-sim_to_"]) [data-testid="stVerticalBlock"] {{
-          gap:0 !important; }}
-      [class*="st-key-sim_to_"] button {{ justify-content:flex-start; width:100%; min-height:0;
-          height:1.9rem; padding:0 .7rem; border-radius:.35rem; }}
-      [class*="st-key-sim_to_"] button p {{ font-size:.8rem; }}
-      [class*="st-key-sim_to_"] button:hover {{ background:{p['surface']}; }}
-      .st-key-sim_query [data-testid="InputInstructions"] {{ display:none; }}
-      .st-key-sim_query_box input::placeholder {{ font-size:.85rem; }}
-      .sp-page {{ font-size:.85rem; color:{p['muted']}; }}
-      .st-key-sim_pager button {{ min-height:2rem; height:2rem; width:2rem; padding:0; }}
-      .st-key-sim_query [data-baseweb="input"], .st-key-sim_query [data-baseweb="base-input"] {{
-          height:2rem; }}
       .sp-legend {{ font-size:.85rem; color:{p['muted']}; }}
       /* Anomalies table: no fullscreen button, hand cursor over the rows. */
       .st-key-anomaly_table_card [data-testid="stElementToolbar"] {{ display:none !important; }}

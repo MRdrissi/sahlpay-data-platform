@@ -8,6 +8,7 @@ from streamlit.testing.v1 import AppTest
 import re
 
 import backend_client
+import streamlit as st
 from contracts import CITIES
 from data_access import LakeError
 
@@ -161,36 +162,74 @@ def fake_backend(monkeypatch) -> FakeBackend:
     for name in ("health", "merchants", "create_transaction", "change_status"):
         monkeypatch.setattr(backend_client.BackendClient, name,
                             lambda self, *a, _f=getattr(fake, name), **k: _f(self, *a, **k))
+    st.cache_data.clear()  # merchants() is cached across the tests
     return fake
 
 
-def test_simulator_creates_payments_only_on_request(app_env, monkeypatch):
+def test_simulator_sends_random_payments_of_the_chosen_type(app_env, monkeypatch):
     fake = fake_backend(monkeypatch)
     at = run("simulator")
-    assert [t.label.rsplit(": ", 1)[-1] for t in at.tabs] == [
-        "Création", "Paiements de cette session"]
+    assert [t.label.rsplit(": ", 1)[-1] for t in at.tabs] == ["Création", "Envois"]
     assert 'Topic "transactions"' in page_text(at)
-    assert fake.created == [] and "Aucun paiement" in page_text(at)
-    at.button(key="FormSubmitter:sim_form-Créer le paiement").click().run()
-    assert [(t["type"], t["status"]) for t in fake.created] == [("P2M", "INITIATED")]
+    assert fake.created == [] and "Aucun envoi" in page_text(at)
+    at.button(key="sim_send").click().run()
+    assert len(fake.created) == 500
+    # Random fields: the merchant gives its city, payers and amounts vary.
+    assert {(t["type"], t["payee_id"], t["city"]) for t in fake.created} == {
+        ("P2M", "M-002", "Casablanca")}
+    assert len({t["payer_wallet"] for t in fake.created}) > 1
+    assert len({t["amount_mad"] for t in fake.created}) > 1
+    assert all(t["device_id"] == "D-" + t["payer_wallet"][2:] for t in fake.created)
+    at.segmented_control(key="sim_type").set_value("P2P").run()
+    at.button(key="sim_send").click().run()
+    p2p = fake.created[500:]
+    assert len(p2p) == 500 and all(t["payee_id"].startswith("W-") for t in p2p)
+    assert all(t["payee_id"] != t["payer_wallet"] for t in p2p)
+    # One line per send, newest first: time, type, number.
+    rows = re.findall(r'sp-cell[^"]*\\">(P2[MP])</div>.*?sp-cell[^"]*\\">([^<]+)</div>'
+                      r'.*?sp-cell-strong\\">(\d+)<', page_text(at), re.S)
+    assert rows == [("P2P", "Toutes", "500"), ("P2M", "Toutes", "500")]
 
 
-def test_status_changes_after_confirmation_only(app_env, monkeypatch):
+def test_simulator_targets_a_city_or_a_category(app_env, monkeypatch):
+    monkeypatch.setattr(FakeBackend, "merchants", lambda self, _c, limit=500: [
+        {"merchant_id": "M-001", "name": "A", "city": "Rabat", "category": "epicerie"},
+        {"merchant_id": "M-002", "name": "B", "city": "Casablanca", "category": "carburant"},
+        {"merchant_id": "M-003", "name": "C", "city": "Rabat", "category": "carburant"}])
     fake = fake_backend(monkeypatch)
-    fake.created = [payment(1, tx_id="TX-1", status="COMPLETED"),
-                    payment(2, tx_id="TX-2", type="P2P", payee_id="W-00003")]
-    at = simulator_with([dict(t) for t in fake.created], monkeypatch, health=False)
-    # Only the allowed transitions are offered, from the status itself.
-    assert sorted(transitions(at)) == ["sim_to_TX-1_REVERSED", "sim_to_TX-2_AUTHORIZED",
-                                       "sim_to_TX-2_REJECTED"]
-    # Nothing changes before the confirmation; cancelling keeps the status.
-    at.button(key="sim_to_TX-2_REJECTED").click().run()
-    at.button(key="sim_confirm_no").click().run()
-    assert fake.created[1]["status"] == "INITIATED"
-    at.button(key="sim_to_TX-1_REVERSED").click().run()
-    assert fake.created[0]["status"] == "COMPLETED"
-    at.button(key="sim_confirm_yes").click().run()
-    assert fake.created[0]["status"] == "REVERSED"
+    at = run("simulator")
+    at.selectbox(key="sim_category").set_value("carburant").run()
+    at.button(key="sim_send").click().run()
+    assert {t["payee_id"] for t in fake.created} == {"M-002", "M-003"}
+    at.selectbox(key="sim_city").set_value("Rabat").run()
+    at.button(key="sim_send").click().run()
+    assert {(t["payee_id"], t["city"]) for t in fake.created[500:1000]} == {("M-003", "Rabat")}
+    # P2P: the city only (no category).
+    at.segmented_control(key="sim_type").set_value("P2P").run()
+    assert [s.key for s in at.selectbox] == ["sim_city"]
+    at.button(key="sim_send").click().run()
+    assert {t["city"] for t in fake.created[1000:]} == {"Rabat"} and len(fake.created) == 1500
+
+
+def test_payment_count_is_kept_within_its_bounds(app_env, monkeypatch):
+    fake_backend(monkeypatch)
+    at = run("simulator")
+    # Starts at 500 ("-" disabled); "-" / "+" move to the previous / next 500.
+    assert at.number_input(key="sim_count").value == 500
+    assert at.button(key="sim_count_minus").disabled
+    at.number_input(key="sim_count").set_value(1200).run()
+    at.button(key="sim_count_plus").click().run()
+    assert at.number_input(key="sim_count").value == 1500
+    at.button(key="sim_count_minus").click().run()
+    assert at.number_input(key="sim_count").value == 1000
+    at.number_input(key="sim_count").set_value(4800).run()
+    at.button(key="sim_count_plus").click().run()
+    assert at.number_input(key="sim_count").value == 5000
+    assert at.button(key="sim_count_plus").disabled
+    at.number_input(key="sim_count").set_value(9000).run()
+    assert at.number_input(key="sim_count").value == 5000
+    at.number_input(key="sim_count").set_value(20).run()
+    assert at.number_input(key="sim_count").value == 500
 
 
 def test_sidebar_lists_the_three_pages(app_env):
@@ -221,55 +260,3 @@ def test_categories_tab_filters_categories_with_both_window_types(app_env):
     at.segmented_control(key="kpi_view").set_value("sliding").run()
     assert not at.exception
     assert "1 catégorie(s)" in page_text(at) and "Épicerie" in page_text(at)
-
-
-def payment(i: int, **fields) -> dict:
-    return {"tx_id": f"TX-{i:02d}", "type": "P2M", "payer_wallet": f"W-{i:05d}",
-            "payee_id": "M-002", "device_id": "D-1", "city": "Rabat", "channel": "APP",
-            "amount_mad": 10 * i, "status": "INITIATED",
-            "event_time": f"2026-12-19T21:{i:02d}:00Z", **fields}
-
-
-def simulator_with(payments: list[dict], monkeypatch, health: bool = True) -> AppTest:
-    if health:
-        monkeypatch.setattr(backend_client.BackendClient, "health",
-                            lambda self: {"status": "ok", "topic": "transactions"})
-    at = AppTest.from_file(APP, default_timeout=TIMEOUT)
-    at.session_state["sim_transactions"] = {p["tx_id"]: p for p in payments}
-    at.run()
-    at.switch_page("views/simulator.py").run()
-    return at
-
-
-def transitions(at: AppTest) -> list[str]:
-    return [b.key for b in at.button if (b.key or "").startswith("sim_to_")]
-
-
-def shown(at: AppTest) -> list[str]:
-    """Transaction ids of the table rows, in order."""
-    return re.findall(r'sp-cell-strong\\" title=\\"(TX-\w+)', page_text(at))
-
-
-def test_payments_are_paginated_sorted_and_filtered(app_env, monkeypatch):
-    at = simulator_with([payment(i) for i in range(1, 8)], monkeypatch)
-    assert shown(at) == ["TX-07", "TX-06", "TX-05", "TX-04", "TX-03"]  # newest first
-    at.button(key="sim_next").click().run()
-    assert shown(at) == ["TX-02", "TX-01"]
-    # A new sort goes back to page 1: amounts ascending.
-    at.button(key="sim_sort_amount_mad").click().run()
-    assert shown(at) == ["TX-01", "TX-02", "TX-03", "TX-04", "TX-05"]
-    at.button(key="sim_sort_amount_mad").click().run()
-    assert shown(at)[0] == "TX-07"
-    at.button(key="sim_next").click().run()
-    # Searching an id keeps the sort and goes back to page 1.
-    at.text_input(key="sim_query").input("w-0000").run()
-    assert shown(at) == ["TX-07", "TX-06", "TX-05", "TX-04", "TX-03"]
-    at.text_input(key="sim_query").input("tx-02").run()
-    assert shown(at) == ["TX-02"]
-
-
-def test_status_filter_and_final_statuses(app_env, monkeypatch):
-    at = simulator_with([payment(1), payment(2, status="REJECTED")], monkeypatch)
-    at.checkbox(key="sim_f_status_INITIATED").uncheck().run()
-    assert shown(at) == ["TX-02"]
-    assert transitions(at) == []  # REJECTED is final: no status change offered
