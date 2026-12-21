@@ -24,7 +24,7 @@ def test_cycle_uses_the_epic06_mermaid_renderer():
                                 edge("W-3", "W-1")]))
     assert code.startswith("flowchart LR")
     assert code.count("-->") == 3
-    assert '"2 tx · 240,00 MAD"' in code and "classDef focus" in code
+    assert '"2 tx / 240,00 MAD"' in code and "classDef focus" in code
 
 
 def test_large_star_is_bounded():
@@ -32,7 +32,7 @@ def test_large_star_is_bounded():
     code = mermaid_code(signal("collector", "W-99", payers,
                                [edge(p, "W-99", total="5") for p in payers]))
     assert code.count("-->") == 5
-    assert "Collecteur · W-99 (5/40 affichés)" in code
+    assert "Collecteur : W-99 (5/40 affichés)" in code
 
 
 def test_case_page_shows_everything_once_the_diagram_is_drawn():

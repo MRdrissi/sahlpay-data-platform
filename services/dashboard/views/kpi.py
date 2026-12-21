@@ -182,7 +182,7 @@ def refreshed_caption(latest_end: pd.Timestamp | None = None) -> None:
     if latest_end is not None:
         parts.append(f"dernière fenêtre close à {latest_end:%H:%M} UTC ({ago(now - latest_end)})")
     parts.append(f"actualisation automatique toutes les {store.REFRESH_SECONDS} s")
-    st.caption(" · ".join(parts))
+    st.caption(", ".join(parts))
 
 
 # One fragment per tab: each refreshes on its own, and the tab bar (outside

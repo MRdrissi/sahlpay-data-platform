@@ -25,7 +25,7 @@ def client() -> BackendClient:
 
 @st.cache_data(ttl=300, show_spinner=False)
 def merchant_options() -> list[tuple[str, str]]:
-    return [(m["merchant_id"], f"{m['merchant_id']} · {m['name']} ({m['city']})")
+    return [(m["merchant_id"], f"{m['merchant_id']} : {m['name']} ({m['city']})")
             for m in client().merchants()]
 
 

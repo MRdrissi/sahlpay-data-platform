@@ -63,7 +63,7 @@ def show_case(row: pd.Series) -> None:
 
     def body() -> None:
         members, edges = list(row["members"]), list(row["edges"])
-        caption = (f"Détecté le {row['detected_at']:%d/%m/%Y à %H:%M} UTC · "
+        caption = (f"Détecté le {row['detected_at']:%d/%m/%Y à %H:%M} UTC, "
                    f"score {row['score']:.2f}")
         text = describe(row["anomaly_type"], row["entity_id"], members, edges)
         # One frame for the whole case, shown once the EPIC-06 Mermaid
@@ -72,7 +72,7 @@ def show_case(row: pd.Series) -> None:
             components.html(mermaid_page(mermaid_code(row), caption, text, legend()),
                             height=SUBGRAPH_HEIGHT)
 
-    st.dialog(f"{type_label(row['anomaly_type'])} · {row['entity_id']}", width="large",
+    st.dialog(f"{type_label(row['anomaly_type'])} : {row['entity_id']}", width="large",
               on_dismiss=close_case)(body)()
 
 

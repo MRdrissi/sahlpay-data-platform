@@ -26,14 +26,17 @@ MERMAID_SCRIPT = "/app/static/mermaid.min.js"
 
 
 def mermaid_code(row) -> str:
-    """Flowchart of one graph_analysis row (at most 6 nodes, centre included)."""
+    """Flowchart of one graph_analysis row (at most 6 nodes, centre included).
+    The EPIC-06 labels separate their parts with "·"; the dashboard shows
+    "/" between count and amount, and ":" after the entity type."""
 
-    return render_mermaid({
+    code = render_mermaid({
         "anomaly_type": row["anomaly_type"],
         "entity_id": row["entity_id"],
         "members": list(row["members"]),
         "edges": [dict(edge) for edge in row["edges"]],
     })
+    return code.replace(" tx · ", " tx / ").replace(" · ", " : ")
 
 
 FONT_URL = "https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap"
@@ -151,7 +154,9 @@ def mermaid_page(code: str, caption: str = "", description: str = "",
   view.addEventListener("pointercancel", stop);
   draw();
 
-  mermaid.run({{ querySelector: ".mermaid" }}).then(() => {{
+  // Draw once Outfit is loaded, so the node boxes are measured with it.
+  document.fonts.load("14px Outfit").catch(() => null)
+    .then(() => mermaid.run({{ querySelector: ".mermaid" }})).then(() => {{
     const svg = document.querySelector(".stage svg");
     // Fit the viewBox to the space left (centred, aspect ratio kept).
     svg.removeAttribute("width"); svg.removeAttribute("height");
