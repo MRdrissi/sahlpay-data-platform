@@ -125,6 +125,10 @@ KPI_CITY_SLIDING = TableSpec(
     "kpi_city_sliding", "gold/kpi_city_sliding", "delta",
     KPI_CITY_SCHEMA, "window_start",
 )
+# Inactivity gap closing a wallet session (SESSION_GAP, us20_kpi_contract.py):
+# session_end = last event + gap, so the activity lasts duration - gap.
+SESSION_GAP_SECONDS = 300
+
 WALLET_SESSIONS = TableSpec(
     "wallet_sessions", "gold/wallet_sessions", "delta",
     WALLET_SESSION_SCHEMA, "session_start",

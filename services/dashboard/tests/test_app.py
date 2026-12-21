@@ -39,10 +39,13 @@ def test_app_starts_in_fixture_mode_on_kpi_page(app_env):
     assert "Événements" in text and "Taux de rejet" in text
     assert "dernière fenêtre close à 12:00 UTC" in text
     assert [t.label.rsplit(": ", 1)[-1] for t in at.tabs] == [
-        "Villes", "Catégories", "Sessions de portefeuilles"]
+        "Villes", "Catégories", "Portefeuilles"]
     # Cards over the whole history, the windows only change the charts.
     assert "Ville principale" in text and "sur 6 h" in text
     assert "Événements par ville" in text
+    # The history length is a badge on the amount chart only.
+    assert re.search(r"sp-chart-title.*Montant par ville<span class=.*sp-title-badge.*6 h</span>",
+                     text)
 
 
 def test_kpi_sliding_view_and_city_filter(app_env):
@@ -240,11 +243,13 @@ def test_sidebar_lists_the_three_pages(app_env):
 
 def test_sessions_tab_has_no_filter_and_no_window_type(app_env):
     at = run()
-    at.session_state["kpi_tab"] = ":material/account_balance_wallet: Sessions de portefeuilles"
+    at.session_state["kpi_tab"] = ":material/account_balance_wallet: Portefeuilles"
     at.run()
     assert not at.get("popover")
     assert at.segmented_control(key="kpi_view").disabled
     assert len(at.dataframe) == 1  # wallet sessions
+    text = page_text(at)
+    assert "Sessions répétées" in text and "Session la plus active" in text
 
 
 def test_categories_tab_filters_categories_with_both_window_types(app_env):

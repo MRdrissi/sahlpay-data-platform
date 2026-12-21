@@ -28,6 +28,19 @@ def test_reads_are_bounded_by_max_rows(lake_root):
     assert len(reader.anomalies()) <= 7
 
 
+def test_session_summary_counts_every_session_not_only_max_rows(lake_root):
+    capped = LakeReader(LakeConfig(root=str(lake_root), max_rows=7))
+    full = LakeReader(LakeConfig(root=str(lake_root)))
+    summary, top = capped.session_summary(WALLET_SESSIONS, hours=24, top=3)
+    everything = full.recent(WALLET_SESSIONS, hours=24)
+    assert summary["sessions"] == len(everything) > 7
+    assert summary["events"] == everything["event_count"].sum()
+    assert summary["multi"] == (everything["event_count"] > 1).sum()
+    # The busiest sessions of the whole history, most events first.
+    assert len(top) == 3
+    assert list(top["event_count"]) == sorted(everything["event_count"], reverse=True)[:3]
+
+
 def test_decimals_become_floats(reader):
     data = reader.recent(WALLET_SESSIONS)
     assert data["total_mad"].dtype == float

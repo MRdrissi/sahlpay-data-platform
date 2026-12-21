@@ -10,10 +10,11 @@ import streamlit as st
 import charts
 import store
 from contracts import (CITIES, KPI_CITY_10MIN, KPI_CITY_CATEGORY, KPI_CITY_CATEGORY_SLIDING,
-                       KPI_CITY_SLIDING, MERCHANT_CATEGORIES, WALLET_SESSIONS)
+                       KPI_CITY_SLIDING, MERCHANT_CATEGORIES, SESSION_GAP_SECONDS,
+                       WALLET_SESSIONS)
 from data_access import DataNotAvailable, LakeError
-from ui import (PALETTE, checklist_menu, field_label, integer, mad, percent,
-                stat_card, state)
+from ui import (PALETTE, chart_title, checklist_menu, compact_mad, field_label, integer, percent,
+                stat_cards, state)
 
 
 # Sized so that each tab fits a 1080p screen without scrolling.
@@ -96,19 +97,15 @@ def kpi_panel(dim: Dimension, view: str, chosen: list[str], hours: int) -> pd.Ti
     completed = int(fixed["completed_count"].sum())
     amounts = fixed.groupby(dim.column)["total_mad"].sum()
 
-    columns = st.columns(4)
-    with columns[0]:
-        stat_card(dim.cards[0], integer(events), "activity", PALETTE["primary"],
-                  f"sur {hours} h")
-    with columns[1]:
-        stat_card(dim.cards[1], mad(total), "banknote", PALETTE["amount"],
-                  f"{amounts.size} {dim.noun}")
-    with columns[2]:
-        stat_card(dim.cards[2], amounts.idxmax(), "receipt", PALETTE["average"],
-                  mad(amounts.max()))
-    with columns[3]:
-        stat_card("Taux de rejet", percent(rejected * 100 / events if events else 0),
-                  "circle-x", PALETTE["danger"], f"{integer(completed)} complétés")
+    stat_cards([
+        (dim.cards[0], integer(events), "activity", PALETTE["primary"], f"sur {hours} h"),
+        (dim.cards[1], compact_mad(total), "banknote", PALETTE["amount"],
+         f"{amounts.size} {dim.noun}"),
+        (dim.cards[2], amounts.idxmax(), "receipt", PALETTE["average"],
+         compact_mad(amounts.max())),
+        ("Taux de rejet", percent(rejected * 100 / events if events else 0), "circle-x",
+         PALETTE["danger"], f"{integer(completed)} complétés"),
+    ])
 
     with st.container(border=True):
         st.markdown(f"**Événements par {dim.title.lower()}**")
@@ -118,7 +115,8 @@ def kpi_panel(dim: Dimension, view: str, chosen: list[str], hours: int) -> pd.Ti
 
     left, right = st.columns(2, gap="medium")
     with left, st.container(border=True):
-        st.markdown(f"**Montant par {dim.title.lower()}, sur {hours} h**")
+        # The only chart that depends on the history length: shown as a badge.
+        chart_title(f"Montant par {dim.title.lower()}", f"{hours} h")
         st.altair_chart(charts.amount_by_city(fixed, BARS_HEIGHT, dim.column, dim.title),
                         width="stretch")
     with right, st.container(border=True):
@@ -128,23 +126,34 @@ def kpi_panel(dim: Dimension, view: str, chosen: list[str], hours: int) -> pd.Ti
 
 
 def sessions_panel(hours: int) -> None:
-    data = load(WALLET_SESSIONS.name, hours)
-    if data is None:
+    """Cards over all the sessions of the history, and the busiest ones."""
+
+    try:
+        summary, top = store.session_summary(hours, TOP_SESSIONS)
+    except DataNotAvailable:
+        state("empty", "Aucun indicateur publié",
+              f"La table Gold {WALLET_SESSIONS.name} est vide ou absente. "
+              "Alimentez-la avec le pipeline Gold (US-21).")
+        return
+    except LakeError as exc:
+        state("error", "Lecture du lac impossible", str(exc))
         return
 
-    columns = st.columns(3)
-    with columns[0]:
-        stat_card("Sessions", integer(len(data)), "wallet", PALETTE["primary"],
-                  f"sur {hours} h")
-    with columns[1]:
-        stat_card("Événements par session", f"{data['event_count'].mean():.1f}".replace(".", ","),
-                  "activity", PALETTE["average"], "moyenne")
-    with columns[2]:
-        stat_card("Durée médiane", f"{data['session_duration_seconds'].median() / 60:.1f} min"
-                  .replace(".", ","), "timer", PALETTE["violet"], "inactivité max 5 min")
+    sessions, events, multi = summary["sessions"], summary["events"], summary["multi"]
+    busiest = top.iloc[0]
+    stat_cards([
+        ("Sessions", integer(sessions), "wallet", PALETTE["primary"], f"sur {hours} h"),
+        ("Événements par session", f"{events / sessions:.2f}".replace(".", ","), "activity",
+         PALETTE["average"], "moyenne"),
+        ("Sessions répétées", percent(multi * 100 / sessions), "repeat", PALETTE["violet"],
+         f"{integer(multi)} sessions"),
+        ("Session la plus active", busiest["payer_wallet"], "receipt", PALETTE["amount"],
+         f"{integer(busiest['event_count'])} événements"),
+    ])
 
-    top = data.sort_values(["event_count", "total_mad"], ascending=False).head(TOP_SESSIONS)
-    top = top.assign(duration_min=top["session_duration_seconds"] / 60)
+    # Activity: first to last event (the session ends one gap after the last).
+    top = top.assign(duration_min=(top["session_duration_seconds"] - SESSION_GAP_SECONDS)
+                     .clip(lower=0) / 60)
     with st.container(border=True):
         st.markdown(f"**{len(top)} sessions les plus actives**")
         st.dataframe(
@@ -156,7 +165,7 @@ def sessions_panel(hours: int) -> None:
             column_config={
                 "payer_wallet": st.column_config.TextColumn("Portefeuille"),
                 "session_start": st.column_config.DatetimeColumn("Début (UTC)", format="DD/MM HH:mm"),
-                "duration_min": st.column_config.NumberColumn("Durée (min)", format="%.1f"),
+                "duration_min": st.column_config.NumberColumn("Activité (min)", format="%.1f"),
                 "event_count": st.column_config.NumberColumn("Événements"),
                 "total_mad": st.column_config.NumberColumn("Montant (MAD)", format="%.2f"),
                 "rejection_rate": st.column_config.ProgressColumn(
@@ -227,7 +236,7 @@ def hours_stepper() -> int:
 
 CITIES_TAB = ":material/location_city: Villes"
 CATEGORIES_TAB = ":material/storefront: Catégories"
-SESSIONS_TAB = ":material/account_balance_wallet: Sessions de portefeuilles"
+SESSIONS_TAB = ":material/account_balance_wallet: Portefeuilles"
 
 init_controls()
 # The tab bar comes after the controls: its value is the tab selected at the

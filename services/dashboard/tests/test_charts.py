@@ -102,3 +102,11 @@ def test_hover_values_use_french_formats():
 def test_heatmap_rows_have_a_fixed_step():
     spec = charts.events_heatmap(windows(10), row_px=19).to_dict()
     assert spec["height"] == {"step": 19}
+
+
+def test_compact_amounts():
+    from ui import compact_mad
+    assert compact_mad(2_800_000) == "2,8M MAD"
+    assert compact_mad(158_660) == "158,66K MAD"
+    assert compact_mad(284_100_984.68) == "284,1M MAD"
+    assert compact_mad(980.5) == "980,5 MAD"

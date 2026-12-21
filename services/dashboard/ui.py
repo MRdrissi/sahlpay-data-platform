@@ -272,6 +272,17 @@ def apply_theme() -> None:
       [class*="st-key-"][class*="_menu"] button {{ min-height:2rem; height:2rem; padding:0 .75rem; }}
       .sp-section {{ display:flex; align-items:center; gap:.5rem; margin:.25rem 0 .5rem;
                      font-size:1.15rem; font-weight:600; color:{p['text']}; }}
+      .sp-chart-title {{ display:flex; align-items:center; gap:.5rem; font-weight:600;
+                         font-size:1rem; color:{p['text']}; line-height:1.5; }}
+      .sp-title-badge {{ display:inline-flex; align-items:center; gap:.25rem; padding:.05rem .5rem;
+                         border-radius:999px; background:{p['primary']}14; color:{p['primary']};
+                         font-size:.8rem; font-weight:600; line-height:1.4; }}
+      .sp-card-row {{ display:grid; gap:1rem; align-items:stretch; }}
+      .sp-card-row .sp-card {{ display:flex; flex-direction:column; }}
+      .sp-card-row .sp-card-sub {{ margin-top:auto; }}
+      /* Indicateurs: the Portefeuilles tab at the far right of the bar. */
+      .st-key-kpi_tab [role="tablist"] {{ width:100%; }}
+      .st-key-kpi_tab [role="tab"]:not(:has(~ [role="tab"])) {{ margin-left:auto; }}
       .sp-card {{ border:1px solid {p['border']}; border-radius:.75rem; padding:.8rem 1.1rem;
                   background:#fff; height:100%; }}
       .sp-card-head {{ display:flex; align-items:center; gap:.5rem; color:{p['muted']};
@@ -373,9 +384,21 @@ def section(title: str, icon_name: str, color: str = PALETTE["primary"]) -> None
     st.html(f'<div class="sp-section">{icon(icon_name, color)}{escape(title)}</div>')
 
 
+def stat_cards(cards: list[tuple]) -> None:
+    """A row of stat cards (label, value, icon, colour, sub) in one grid, so
+    they all take the height of the tallest one."""
+
+    st.html(f'<div class="sp-card-row" style="grid-template-columns:repeat({len(cards)},1fr)">'
+            + "".join(_stat_card_html(*card) for card in cards) + "</div>")
+
+
 def stat_card(label: str, value: str, icon_name: str, color: str, sub: str = "") -> None:
+    st.html(_stat_card_html(label, value, icon_name, color, sub))
+
+
+def _stat_card_html(label: str, value: str, icon_name: str, color: str, sub: str = "") -> str:
     sub_html = f'<div class="sp-card-sub">{escape(sub)}</div>' if sub else ""
-    st.html(f"""
+    return (f"""
       <div class="sp-card">
         <div class="sp-card-head">
           <span class="sp-card-icon" style="background:{color}1a">{icon(icon_name, color, 18)}</span>
@@ -408,6 +431,27 @@ def mad(value: float) -> str:
     """Amount in MAD, French thousands separator."""
 
     return f"{value:,.2f} MAD".replace(",", "\u202f").replace(".", ",")
+
+
+def compact_mad(value: float) -> str:
+    """Short amount: 2,8M MAD, 158,66K MAD, 980,5 MAD (2 decimals at most)."""
+
+    for limit, suffix in ((1e9, "Md"), (1e6, "M"), (1e3, "K")):
+        if abs(value) >= limit:
+            value, unit = value / limit, suffix
+            break
+    else:
+        unit = ""
+    number = f"{value:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+    return f"{number}{unit} MAD"
+
+
+def chart_title(title: str, badge: str = "", badge_icon: str = "timer") -> None:
+    """Bold chart title, with an optional small badge on the same line."""
+
+    badge_html = (f'<span class="sp-title-badge">{icon(badge_icon, PALETTE["primary"], 13)}'
+                  f"{escape(badge)}</span>") if badge else ""
+    st.html(f'<div class="sp-chart-title">{escape(title)}{badge_html}</div>')
 
 
 def integer(value: int) -> str:

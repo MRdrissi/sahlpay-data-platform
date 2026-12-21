@@ -24,5 +24,10 @@ def recent(table_name: str, hours: int) -> pd.DataFrame:
 
 
 @st.cache_data(ttl=REFRESH_SECONDS, show_spinner=False)
+def session_summary(hours: int, top: int) -> tuple[dict, pd.DataFrame]:
+    return reader().session_summary(SPECS["wallet_sessions"], hours, top)
+
+
+@st.cache_data(ttl=REFRESH_SECONDS, show_spinner=False)
 def anomalies() -> pd.DataFrame:
     return reader().anomalies()

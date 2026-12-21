@@ -199,7 +199,8 @@ def sends() -> None:
 
     done = st.session_state.get("sim_sends", [])
     if not done:
-        state("empty", "Aucun envoi", "Choisissez un type et un nombre, puis cliquez sur Envoyer.")
+        state("empty", "Aucun envoi",
+              "Choisissez un type, une cible et un nombre, puis cliquez sur Envoyer.")
         return
     with st.container(border=True, key="sim_table", gap=None):
         with st.container(key="sim_head"):

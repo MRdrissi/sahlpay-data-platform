@@ -173,6 +173,28 @@ class LakeReader:
         table = table.sort_by([(spec.time_column, "descending")])
         return self._to_pandas(table.slice(0, self.config.max_rows))
 
+    def session_summary(self, spec: TableSpec, hours: int, top: int) -> tuple[dict, pd.DataFrame]:
+        """Wallet sessions of the last `hours`, all of them (no max_rows):
+        totals computed in Arrow, and the `top` sessions with the most events."""
+
+        times = self._read_column(spec, spec.time_column)
+        latest = pc.max(times).as_py()
+        if latest is None:
+            raise DataNotAvailable(spec.name)
+        since = pa.scalar(latest - timedelta(hours=hours), type=times.type)
+        table = self._read(spec, ds.field(spec.time_column) >= since)
+        events = table.column("event_count")
+        busiest = table.take(pc.select_k_unstable(
+            table, k=min(top, table.num_rows),
+            sort_keys=[("event_count", "descending"), ("total_mad", "descending")]))
+        summary = {
+            "sessions": table.num_rows,
+            "events": pc.sum(events).as_py() or 0,
+            "multi": pc.sum(pc.greater(events, 1).cast(pa.int64())).as_py() or 0,
+        }
+        return summary, self._to_pandas(busiest).sort_values(
+            ["event_count", "total_mad"], ascending=False)
+
     def anomalies(self, anomaly_type: str | None = None) -> pd.DataFrame:
         """graph_analysis rows, highest score first, at most max_rows."""
 
