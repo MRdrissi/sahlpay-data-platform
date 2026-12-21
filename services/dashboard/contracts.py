@@ -4,6 +4,7 @@ pyarrow schemas of the lake tables read by the dashboard:
 
 * Gold KPI (EPIC-05, Delta): spark/streaming/us20_kpi_contract.py
   KPI_CITY_TUMBLING_SCHEMA, KPI_CITY_SLIDING_SCHEMA, WALLET_SESSION_SCHEMA;
+  KPI_CITY_CATEGORY_SCHEMA of spark/streaming/category_kpi.py;
   paths of spark/streaming/us21_gold_delta.py.
 * graph_analysis (EPIC-06, Parquet partitioned by anomaly_type): fields of
   ST-28-01 (anomaly_type, entity_id, members, edges, score, rule_version,
@@ -33,6 +34,14 @@ KPI_CITY_SCHEMA = pa.schema([
     pa.field("window_start", TIMESTAMP),
     pa.field("window_end", TIMESTAMP),
     pa.field("city", pa.string()),
+    *KPI_METRIC_FIELDS,
+])
+
+KPI_CITY_CATEGORY_SCHEMA = pa.schema([
+    pa.field("window_start", TIMESTAMP),
+    pa.field("window_end", TIMESTAMP),
+    pa.field("city", pa.string()),
+    pa.field("merchant_category", pa.string()),
     *KPI_METRIC_FIELDS,
 ])
 
@@ -69,6 +78,11 @@ CITIES = (
     "Meknes", "Agadir", "Oujda", "Kenitra", "Tetouan",
 )
 
+# Merchant categories of the producer reference (producer/config.py).
+MERCHANT_CATEGORIES = (
+    "epicerie", "carburant", "telecom", "restauration", "pharmacie", "e-commerce",
+)
+
 # Values of the backend REST contract (services/contracts/openapi.json),
 # used by the Simulator form.
 TRANSACTION_TYPES = ("P2M", "P2P")
@@ -90,9 +104,8 @@ TRANSFER_CYCLE = "transfer_cycle"
 COLLECTOR = "collector"
 ANOMALY_TYPES = (SHARED_DEVICE, TRANSFER_CYCLE, COLLECTOR)
 
-# rule_version of the simulated graph_analysis (fixtures and
-# fixtures/simulated_graph.py), until EPIC-06 publishes the real table.
-SIMULATED_RULE_VERSION = "simulation-us27-v1"
+# rule_version written by EPIC-06 (graph/graphframes/graph_analysis_contract.py).
+RULE_VERSION = "us27-v1"
 
 
 @dataclass(frozen=True)
@@ -116,12 +129,21 @@ WALLET_SESSIONS = TableSpec(
     "wallet_sessions", "gold/wallet_sessions", "delta",
     WALLET_SESSION_SCHEMA, "session_start",
 )
+KPI_CITY_CATEGORY = TableSpec(
+    "kpi_city_category_10min", "gold/kpi_city_category_10min", "delta",
+    KPI_CITY_CATEGORY_SCHEMA, "window_start",
+)
+KPI_CITY_CATEGORY_SLIDING = TableSpec(
+    "kpi_city_category_sliding", "gold/kpi_city_category_sliding", "delta",
+    KPI_CITY_CATEGORY_SCHEMA, "window_start",
+)
 GRAPH_ANALYSIS = TableSpec(
     "graph_analysis", "gold/graph_analysis", "parquet",
     GRAPH_ANALYSIS_SCHEMA, "detected_at",
 )
 
-TABLES = (KPI_CITY_10MIN, KPI_CITY_SLIDING, WALLET_SESSIONS, GRAPH_ANALYSIS)
+TABLES = (KPI_CITY_10MIN, KPI_CITY_SLIDING, WALLET_SESSIONS, KPI_CITY_CATEGORY,
+          KPI_CITY_CATEGORY_SLIDING, GRAPH_ANALYSIS)
 
 
 def schema_mismatches(actual: pa.Schema, expected: pa.Schema) -> list[str]:

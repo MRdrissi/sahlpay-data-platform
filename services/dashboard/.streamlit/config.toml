@@ -8,6 +8,8 @@ secondaryBackgroundColor = "#f8fafc"
 
 [server]
 headless = true
+# static/mermaid.min.js (downloaded in the Dockerfile), for the subgraphs
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false

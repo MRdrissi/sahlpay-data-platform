@@ -1,4 +1,4 @@
-"""Subgraph DOT rendering and backend client error handling."""
+"""Subgraph rendering (EPIC-06 Mermaid), descriptions and backend client errors."""
 
 import json
 from decimal import Decimal
@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 
 from backend_client import BackendClient, BackendError, _detail
-from graph_view import describe, to_dot
+from graph_view import MERMAID_SCRIPT, describe, mermaid_code, mermaid_page
 
 
 def edge(src, dst, relation="TRANSFERS_TO", count=1, total="10"):
@@ -14,22 +14,40 @@ def edge(src, dst, relation="TRANSFERS_TO", count=1, total="10"):
             "tx_count": count, "total_mad": Decimal(total)}
 
 
-def test_cycle_keeps_every_edge_and_highlights_the_entity():
-    dot = to_dot("W-1", ["W-1", "W-2", "W-3"],
-                 [edge("W-1", "W-2"), edge("W-2", "W-3"), edge("W-3", "W-1")])
-    assert dot.count("->") == 3
-    assert '"W-1" [shape=ellipse' in dot and "penwidth=2.6" in dot
-    assert "rankdir=LR" in dot
+def signal(kind, entity, members, edges):
+    return {"anomaly_type": kind, "entity_id": entity, "members": members, "edges": edges}
 
 
-def test_large_star_is_bounded_and_merged():
-    payers = [f"W-{i}" for i in range(40)]
-    dot = to_dot("W-99", ["W-99", *payers], [edge(p, "W-99", total="5") for p in payers])
-    # 7 visible payers + one merged edge from "+33 autres".
-    assert dot.count("->") == 8
-    assert "+33 autres" in dot
-    assert "33 tx" in dot and "165,00 MAD" in dot
-    assert "rankdir=TB" in dot
+def test_cycle_uses_the_epic06_mermaid_renderer():
+    code = mermaid_code(signal("transfer_cycle", "W-1", ["W-1", "W-2", "W-3"],
+                               [edge("W-2", "W-3"), edge("W-1", "W-2", count=2, total="240"),
+                                edge("W-3", "W-1")]))
+    assert code.startswith("flowchart LR")
+    assert code.count("-->") == 3
+    assert '"2 tx / 240,00 MAD"' in code and "classDef focus" in code
+
+
+def test_large_star_is_bounded():
+    payers = [f"W-{i:02d}" for i in range(40)]
+    code = mermaid_code(signal("collector", "W-99", payers,
+                               [edge(p, "W-99", total="5") for p in payers]))
+    assert code.count("-->") == 5
+    assert "Collecteur : W-99 (5/40 affichés)" in code
+
+
+def test_case_page_shows_everything_once_the_diagram_is_drawn():
+    page = mermaid_page('flowchart LR\n    n0(["A"]) -->|"1 tx"| n1', "Détecté le 20/12",
+                        "**3** portefeuilles <x>", "légende")
+    assert "&quot;1 tx&quot;" in page and "-->" not in page
+    assert f'src="{MERMAID_SCRIPT}"' in page and "cdn" not in page
+    # Hidden until mermaid.run() resolves; markdown bold kept, HTML escaped.
+    assert "visibility: hidden" in page and 'classList.add("ready")' in page
+    assert "<b>3</b> portefeuilles &lt;x&gt;" in page
+    assert "Détecté le 20/12" in page and "légende" in page
+    # Zoom out / in buttons over the drawing.
+    assert page.index('id="reset"') < page.index('id="out"') < page.index('id="in"')
+    # Moved by dragging, never by scrollbars.
+    assert "pointermove" in page and "overflow: auto" not in page
 
 
 def test_cycle_description_follows_the_loop():
@@ -52,17 +70,6 @@ def test_shared_device_description_counts_wallets():
     text = describe("shared_device", "D-1", wallets,
                     [edge(w, "D-1", relation="USES_DEVICE") for w in wallets])
     assert text.startswith("L'appareil **D-1** est utilisé par **16** portefeuilles")
-
-
-def test_node_style_follows_the_id_prefix():
-    dot = to_dot("D-1", ["D-1", "W-1"], [edge("W-1", "D-1", "USES_DEVICE")])
-    assert '"D-1" [shape=box' in dot
-    assert "utilise" in dot and " tx" not in dot
-
-
-def test_labels_are_escaped():
-    dot = to_dot('W-"x"', ['W-"x"'], [])
-    assert '"W-\\"x\\""' in dot
 
 
 def test_fastapi_validation_detail_is_readable():

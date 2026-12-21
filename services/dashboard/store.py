@@ -18,11 +18,6 @@ def reader() -> LakeReader:
     return LakeReader(LakeConfig.from_env())
 
 
-def source_label() -> str:
-    config = reader().config
-    return "fixtures locales" if config.source == "fixtures" else f"MinIO ({config.root})"
-
-
 @st.cache_data(ttl=REFRESH_SECONDS, show_spinner=False)
 def recent(table_name: str, hours: int) -> pd.DataFrame:
     return reader().recent(SPECS[table_name], hours)

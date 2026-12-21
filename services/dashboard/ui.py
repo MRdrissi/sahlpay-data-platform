@@ -261,15 +261,18 @@ def apply_theme() -> None:
          no fullscreen button (the dialog is already large). */
       [data-testid="stDialog"] {{ align-items:center !important; }}
       [data-testid="stDialog"]:has(.st-key-anomaly_subgraph) > div {{ width:80vw !important; max-width:80vw !important;
-                                       height:78vh; }}
+                                       height:90vh; max-height:90vh; }}
       [data-testid="stDialog"]:has(.st-key-anomaly_subgraph) [role="dialog"] {{ width:100%; height:100%; flex-direction:column; }}
       [data-testid="stDialog"] [data-testid="stLayoutWrapper"]:has(.st-key-anomaly_subgraph) {{
           flex:1; }}
       [data-testid="stDialog"]:has(.st-key-anomaly_subgraph) [role="dialog"] > div:last-child {{ flex:1; display:flex;
-                                       flex-direction:column; overflow:auto; }}
+                                       flex-direction:column; overflow:hidden; min-height:0; }}
       [data-testid="stDialog"]:has(.st-key-anomaly_subgraph) [role="dialog"] > div:last-child > [data-testid="stVerticalBlock"] {{
           flex:1; }}
-      .st-key-anomaly_subgraph {{ flex:1; justify-content:center; }}
+      .st-key-anomaly_subgraph {{ flex:1; min-height:0; }}
+      /* The case frame fills the dialog below its title: no inner scrolling. */
+      .st-key-anomaly_subgraph [data-testid="stElementContainer"],
+      .st-key-anomaly_subgraph iframe {{ flex:1; height:100% !important; min-height:0; }}
       [data-testid="stDialog"] [data-testid="stElementToolbar"] {{ display:none !important; }}
       .sp-count-label {{ flex:1; }}
       .sp-count-value {{ font-size:1.5rem; font-weight:700; line-height:1; }}
@@ -289,23 +292,26 @@ def apply_theme() -> None:
       .sp-state {{ display:flex; gap:.75rem; align-items:flex-start; border-radius:.75rem;
                    padding:1rem 1.1rem; border:1px solid; }}
       .sp-state b {{ display:block; margin-bottom:.15rem; }}
-      .sp-source {{ display:inline-flex; align-items:center; gap:.4rem; font-size:.85rem;
+      /* Same width on every page: only the text changes. */
+      .sp-source {{ display:inline-flex; align-items:center; justify-content:center;
+                    width:8.5rem; box-sizing:border-box; gap:.4rem; font-size:.85rem;
                     color:{p['muted']}; border:1px solid {p['border']}; border-radius:999px;
                     padding:.25rem .7rem; background:{p['surface']}; }}
     </style>
     """)
 
 
-def page_header(title: str, icon_name: str, source_label: str) -> None:
-    """Page title with its icon, and the data source on the same row."""
+def page_header(title: str, icon_name: str, tag: str, tag_icon: str) -> None:
+    """Page title with its icon, and a tag on the same row: the processing
+    mode of the page (streaming or batch) or its data source."""
     with st.container(key="page_header", horizontal=True, vertical_alignment="center"):
         with st.container():
             st.html(f'<div class="sp-page-title">{icon(icon_name, PALETTE["primary"], 24)}'
                     f"{escape(title)}</div>")
         with st.container(width="content"):
             st.html(
-                f'<span class="sp-source">{icon("database", PALETTE["muted"], 15)}'
-                f"Source : {escape(source_label)}</span>"
+                f'<span class="sp-source">{icon(tag_icon, PALETTE["muted"], 15)}'
+                f"{escape(tag)}</span>"
             )
 
 

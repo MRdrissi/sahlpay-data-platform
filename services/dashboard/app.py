@@ -26,12 +26,19 @@ entries = [
 # Title shown at the top of each page, keyed by url_path ("" = default page).
 HEADINGS = {
     "": "Suivre l'activité des paiements par ville",
-    "anomalies": "Signaux de fraude détectés par le graphe",
+    "anomalies": "Structures inhabituelles détectées dans le graphe",
     "simulateur": "Simuler des paiements via le backend",
+}
+# Processing mode of each page (CdC: streaming KPIs, batch graph analysis),
+# with its Lucide icon.
+TAGS = {
+    "": ("Temps réel", "radio"),
+    "anomalies": ("Analyse batch", "layers"),
+    "simulateur": ("API REST", "send"),
 }
 page = st.navigation([page for page, _ in entries], position="hidden")
 sidebar(entries, page)
 
 icons = {p.url_path: icon_name for p, icon_name in entries}
-page_header(HEADINGS[page.url_path], icons[page.url_path], store.source_label())
+page_header(HEADINGS[page.url_path], icons[page.url_path], *TAGS[page.url_path])
 page.run()

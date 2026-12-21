@@ -33,12 +33,15 @@ def run(page: str | None = None) -> AppTest:
 def test_app_starts_in_fixture_mode_on_kpi_page(app_env):
     at = run()
     text = page_text(at)
-    assert "fixtures locales" in text
+    assert "Temps réel" in text
     assert "activité des paiements par ville" in text
     assert "Événements" in text and "Taux de rejet" in text
-    assert len(at.dataframe) == 1  # wallet sessions
+    assert "dernière fenêtre close à 12:00 UTC" in text
     assert [t.label.rsplit(": ", 1)[-1] for t in at.tabs] == [
-        "Villes", "Sessions de portefeuilles"]
+        "Villes", "Catégories", "Sessions de portefeuilles"]
+    # Cards over the whole history, the windows only change the charts.
+    assert "Ville principale" in text and "sur 6 h" in text
+    assert "Événements par ville" in text
 
 
 def test_kpi_sliding_view_and_city_filter(app_env):
@@ -46,7 +49,7 @@ def test_kpi_sliding_view_and_city_filter(app_env):
     for city in CITIES:
         if city != "Rabat":
             at.checkbox(key=f"kpi_city_{city}").uncheck().run()
-    at.segmented_control(key="kpi_view").set_value("kpi_city_sliding").run()
+    at.segmented_control(key="kpi_view").set_value("sliding").run()
     assert not at.exception
     assert "1 ville(s)" in page_text(at)
 
@@ -85,15 +88,18 @@ def test_anomalies_page_shows_counts_and_table(app_env):
     assert "Appareil partagé" in text and "Cycle de transferts" in text and "Collecteur" in text
     assert "Signaux à investiguer" not in text and "Données simulées" not in text
     assert len(at.dataframe[0].value) == 4
-    assert not at.get("graphviz_chart")  # the subgraph opens on click only
+    assert "Analyse batch" in text
+    assert "Structures inhabituelles détectées dans le graphe" in text
+    assert not at.get("iframe")  # the subgraph opens on click only
 
 
 def test_selected_row_opens_its_subgraph(app_env):
     at = run("anomalies")
     at.session_state["anomaly_selected"] = 0
     at.run()
-    assert at.get("graphviz_chart")
-    assert "en boucle" in page_text(at)  # first row: the W-88101 transfer cycle
+    frame = at.get("iframe")[0].proto
+    assert "flowchart LR" in frame.srcdoc and "mermaid.min.js" in frame.srcdoc
+    assert "en boucle" in frame.srcdoc and "Détecté le" in frame.srcdoc  # first row: the W-88101 transfer cycle
 
 
 def test_anomaly_type_filter(app_env):
@@ -150,17 +156,30 @@ class FakeBackend:
         return dict(tx)
 
 
-def test_simulator_starts_with_two_example_payments(app_env, monkeypatch):
+def fake_backend(monkeypatch) -> FakeBackend:
     fake = FakeBackend()
     for name in ("health", "merchants", "create_transaction", "change_status"):
         monkeypatch.setattr(backend_client.BackendClient, name,
                             lambda self, *a, _f=getattr(fake, name), **k: _f(self, *a, **k))
+    return fake
+
+
+def test_simulator_creates_payments_only_on_request(app_env, monkeypatch):
+    fake = fake_backend(monkeypatch)
     at = run("simulator")
     assert [t.label.rsplit(": ", 1)[-1] for t in at.tabs] == [
         "Création", "Paiements de cette session"]
-    assert [(t["type"], t["status"]) for t in fake.created] == [
-        ("P2M", "COMPLETED"), ("P2P", "INITIATED")]
     assert 'Topic "transactions"' in page_text(at)
+    assert fake.created == [] and "Aucun paiement" in page_text(at)
+    at.button(key="FormSubmitter:sim_form-Créer le paiement").click().run()
+    assert [(t["type"], t["status"]) for t in fake.created] == [("P2M", "INITIATED")]
+
+
+def test_status_changes_after_confirmation_only(app_env, monkeypatch):
+    fake = fake_backend(monkeypatch)
+    fake.created = [payment(1, tx_id="TX-1", status="COMPLETED"),
+                    payment(2, tx_id="TX-2", type="P2P", payee_id="W-00003")]
+    at = simulator_with([dict(t) for t in fake.created], monkeypatch, health=False)
     # Only the allowed transitions are offered, from the status itself.
     assert sorted(transitions(at)) == ["sim_to_TX-1_REVERSED", "sim_to_TX-2_AUTHORIZED",
                                        "sim_to_TX-2_REJECTED"]
@@ -172,8 +191,6 @@ def test_simulator_starts_with_two_example_payments(app_env, monkeypatch):
     assert fake.created[0]["status"] == "COMPLETED"
     at.button(key="sim_confirm_yes").click().run()
     assert fake.created[0]["status"] == "REVERSED"
-    at.run()
-    assert len(fake.created) == 2  # seeded once per session
 
 
 def test_sidebar_lists_the_three_pages(app_env):
@@ -182,14 +199,28 @@ def test_sidebar_lists_the_three_pages(app_env):
     assert links == ["Indicateurs", "Anomalies", "Simulateur"]
 
 
-def test_city_and_window_filters_are_disabled_on_sessions_tab(app_env):
+def test_sessions_tab_has_no_filter_and_no_window_type(app_env):
     at = run()
-    popover = lambda: at.get("popover")[0].proto.popover  # noqa: E731
-    assert not popover().disabled
     at.session_state["kpi_tab"] = ":material/account_balance_wallet: Sessions de portefeuilles"
     at.run()
-    assert popover().disabled
+    assert not at.get("popover")
     assert at.segmented_control(key="kpi_view").disabled
+    assert len(at.dataframe) == 1  # wallet sessions
+
+
+def test_categories_tab_filters_categories_with_both_window_types(app_env):
+    at = run()
+    at.session_state["kpi_tab"] = ":material/storefront: Catégories"
+    at.run()
+    text = page_text(at)
+    assert "Paiements commerçants" in text and "Catégorie principale" in text
+    assert "Événements par catégorie" in text
+    assert not at.segmented_control(key="kpi_view").disabled
+    for category in ("carburant", "telecom", "restauration", "pharmacie", "e-commerce"):
+        at.checkbox(key=f"kpi_category_{category}").uncheck().run()
+    at.segmented_control(key="kpi_view").set_value("sliding").run()
+    assert not at.exception
+    assert "1 catégorie(s)" in page_text(at) and "Épicerie" in page_text(at)
 
 
 def payment(i: int, **fields) -> dict:
@@ -199,11 +230,11 @@ def payment(i: int, **fields) -> dict:
             "event_time": f"2026-12-19T21:{i:02d}:00Z", **fields}
 
 
-def simulator_with(payments: list[dict], monkeypatch) -> AppTest:
-    monkeypatch.setattr(backend_client.BackendClient, "health",
-                        lambda self: {"status": "ok", "topic": "transactions"})
+def simulator_with(payments: list[dict], monkeypatch, health: bool = True) -> AppTest:
+    if health:
+        monkeypatch.setattr(backend_client.BackendClient, "health",
+                            lambda self: {"status": "ok", "topic": "transactions"})
     at = AppTest.from_file(APP, default_timeout=TIMEOUT)
-    at.session_state["sim_seeded"] = True
     at.session_state["sim_transactions"] = {p["tx_id"]: p for p in payments}
     at.run()
     at.switch_page("views/simulator.py").run()

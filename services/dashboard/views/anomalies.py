@@ -3,11 +3,12 @@ subgraph of a case in a dialog."""
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 import store
 from contracts import ANOMALY_TYPES, COLLECTOR, SHARED_DEVICE, TRANSFER_CYCLE
 from data_access import DataNotAvailable, LakeError
-from graph_view import NODE_STYLE, describe, to_dot
+from graph_view import describe, legend, mermaid_code, mermaid_page
 from ui import PALETTE, checklist_menu, count_card, state
 
 
@@ -48,15 +49,8 @@ def summary(data: pd.DataFrame) -> None:
                        icon_name, color, description)
 
 
-def legend() -> str:
-    colour = {prefix: border for prefix, (_, _, border) in NODE_STYLE.items()}
-    span = lambda prefix, text: (  # noqa: E731
-        f'<b style="color:{colour[prefix]}">{text}</b>')
-    return (
-        f'<div class="sp-legend">Portefeuilles {span("W-", "en bleu")}, appareils '
-        f'{span("D-", "en orange")}, commerçants {span("M-", "en vert")} ; '
-        "l'entité signalée est entourée d'un trait épais.</div>"
-    )
+# Frame height in px; the CSS of ui.py stretches it to the dialog height.
+SUBGRAPH_HEIGHT = 500
 
 
 def close_case() -> None:
@@ -69,15 +63,16 @@ def show_case(row: pd.Series) -> None:
 
     def body() -> None:
         members, edges = list(row["members"]), list(row["edges"])
-        st.caption(f"Détecté le {row['detected_at']:%d/%m/%Y à %H:%M} UTC · "
-                   f"score {row['score']:g}")
-        st.markdown(describe(row["anomaly_type"], row["entity_id"], members, edges))
-        # Natural size, centred: the same text size in every subgraph.
-        with st.container(key="anomaly_subgraph", horizontal_alignment="center"):
-            st.graphviz_chart(to_dot(row["entity_id"], members, edges), width="content")
-        st.html(legend())
+        caption = (f"Détecté le {row['detected_at']:%d/%m/%Y à %H:%M} UTC, "
+                   f"score {row['score']:.2f}")
+        text = describe(row["anomaly_type"], row["entity_id"], members, edges)
+        # One frame for the whole case, shown once the EPIC-06 Mermaid
+        # subgraph is drawn: no text appears before the diagram.
+        with st.container(key="anomaly_subgraph"):
+            components.html(mermaid_page(mermaid_code(row), caption, text, legend()),
+                            height=SUBGRAPH_HEIGHT)
 
-    st.dialog(f"{type_label(row['anomaly_type'])} · {row['entity_id']}", width="large",
+    st.dialog(f"{type_label(row['anomaly_type'])} : {row['entity_id']}", width="large",
               on_dismiss=close_case)(body)()
 
 
@@ -140,7 +135,7 @@ if data is not None:
                 column_config={
                     "type_label": st.column_config.TextColumn("Type"),
                     "entity_id": st.column_config.TextColumn("Entité"),
-                    "score": st.column_config.NumberColumn("Score", format="%g"),
+                    "score": st.column_config.NumberColumn("Score", format="%.2f"),
                     "member_count": st.column_config.NumberColumn("Membres"),
                     "edge_count": st.column_config.NumberColumn("Relations"),
                     "detected_at": st.column_config.DatetimeColumn(

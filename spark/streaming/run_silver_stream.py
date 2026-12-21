@@ -27,7 +27,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--duration", type=int, default=120,
-        help="Seconds before the query is stopped (default 120).",
+        help="Seconds before the query is stopped (default 120, 0 = until killed).",
     )
     parser.add_argument(
         "--processing-time", default="10 seconds",
@@ -69,7 +69,7 @@ def main():
     )
 
     try:
-        query.awaitTermination(args.duration)
+        query.awaitTermination(args.duration or None)
     finally:
         progress = list(query.recentProgress)
         query.stop()

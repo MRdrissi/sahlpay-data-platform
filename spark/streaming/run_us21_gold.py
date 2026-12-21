@@ -21,12 +21,18 @@ from spark.streaming.silver_contract import (
     SILVER_CLEAN_PATH,
     SILVER_CLEAN_SCHEMA,
 )
+from spark.streaming.category_kpi import (
+    aggregate_city_category,
+    aggregate_city_category_sliding,
+)
 from spark.streaming.us20_session import aggregate_wallet_sessions
 from spark.streaming.us20_sliding import aggregate_city_sliding
 from spark.streaming.us20_tumbling import aggregate_city_tumbling
 from spark.streaming.us21_gold_delta import (
     DEFAULT_PROCESSING_TIME,
     GOLD_KPI_CITY_10MIN,
+    GOLD_KPI_CITY_CATEGORY,
+    GOLD_KPI_CITY_CATEGORY_SLIDING,
     GOLD_KPI_CITY_SLIDING,
     GOLD_WALLET_SESSIONS,
     start_gold_delta_sink,
@@ -38,6 +44,8 @@ GOLD_JOBS = (
     (GOLD_KPI_CITY_10MIN, aggregate_city_tumbling),
     (GOLD_KPI_CITY_SLIDING, aggregate_city_sliding),
     (GOLD_WALLET_SESSIONS, aggregate_wallet_sessions),
+    (GOLD_KPI_CITY_CATEGORY, aggregate_city_category),
+    (GOLD_KPI_CITY_CATEGORY_SLIDING, aggregate_city_category_sliding),
 )
 
 
@@ -146,7 +154,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--duration", type=int, default=180,
-        help="Seconds before the queries are stopped (default 180).",
+        help="Seconds before the queries are stopped (default 180, 0 = until killed).",
     )
     parser.add_argument(
         "--processing-time", default=DEFAULT_PROCESSING_TIME,
@@ -178,7 +186,7 @@ def main():
                 query.awaitTermination()
         else:
             deadline = time.time() + args.duration
-            while time.time() < deadline:
+            while not args.duration or time.time() < deadline:
                 if any(not q.isActive for q in queries.values()):
                     break
                 time.sleep(5)
