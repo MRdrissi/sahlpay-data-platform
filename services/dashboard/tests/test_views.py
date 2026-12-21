@@ -35,10 +35,19 @@ def test_large_star_is_bounded():
     assert "Collecteur · W-99 (5/40 affichés)" in code
 
 
-def test_mermaid_page_escapes_the_code_and_loads_the_local_script():
-    page = mermaid_page('flowchart LR\n    n0(["A"]) -->|"1 tx"| n1')
+def test_case_page_shows_everything_once_the_diagram_is_drawn():
+    page = mermaid_page('flowchart LR\n    n0(["A"]) -->|"1 tx"| n1', "Détecté le 20/12",
+                        "**3** portefeuilles <x>", "légende")
     assert "&quot;1 tx&quot;" in page and "-->" not in page
     assert f'src="{MERMAID_SCRIPT}"' in page and "cdn" not in page
+    # Hidden until mermaid.run() resolves; markdown bold kept, HTML escaped.
+    assert "visibility: hidden" in page and 'classList.add("ready")' in page
+    assert "<b>3</b> portefeuilles &lt;x&gt;" in page
+    assert "Détecté le 20/12" in page and "légende" in page
+    # Zoom out / in buttons over the drawing.
+    assert page.index('id="reset"') < page.index('id="out"') < page.index('id="in"')
+    # Moved by dragging, never by scrollbars.
+    assert "pointermove" in page and "overflow: auto" not in page
 
 
 def test_cycle_description_follows_the_loop():

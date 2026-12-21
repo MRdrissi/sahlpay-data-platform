@@ -99,7 +99,7 @@ def test_selected_row_opens_its_subgraph(app_env):
     at.run()
     frame = at.get("iframe")[0].proto
     assert "flowchart LR" in frame.srcdoc and "mermaid.min.js" in frame.srcdoc
-    assert "en boucle" in page_text(at)  # first row: the W-88101 transfer cycle
+    assert "en boucle" in frame.srcdoc and "Détecté le" in frame.srcdoc  # first row: the W-88101 transfer cycle
 
 
 def test_anomaly_type_filter(app_env):

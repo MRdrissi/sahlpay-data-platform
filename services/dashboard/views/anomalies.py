@@ -8,7 +8,7 @@ import streamlit.components.v1 as components
 import store
 from contracts import ANOMALY_TYPES, COLLECTOR, SHARED_DEVICE, TRANSFER_CYCLE
 from data_access import DataNotAvailable, LakeError
-from graph_view import FOCUS_COLOR, WALLET_COLOR, describe, mermaid_code, mermaid_page
+from graph_view import describe, legend, mermaid_code, mermaid_page
 from ui import PALETTE, checklist_menu, count_card, state
 
 
@@ -49,18 +49,8 @@ def summary(data: pd.DataFrame) -> None:
                        icon_name, color, description)
 
 
-SUBGRAPH_HEIGHT = 350
-
-
-def legend() -> str:
-    span = lambda colour, text: f'<b style="color:{colour}">{text}</b>'  # noqa: E731
-    return (
-        f'<div class="sp-legend">Entité signalée {span(FOCUS_COLOR, "en vert foncé")}, '
-        f'portefeuilles membres {span(WALLET_COLOR, "en bleu")} ; chaque flèche cumule '
-        "les transactions d'une arête (nombre et montant). Au plus cinq membres sont "
-        "affichés, les plus actifs. Un signalement est une piste à examiner, "
-        "pas une preuve de fraude.</div>"
-    )
+# Frame height in px; the CSS of ui.py stretches it to the dialog height.
+SUBGRAPH_HEIGHT = 500
 
 
 def close_case() -> None:
@@ -73,13 +63,14 @@ def show_case(row: pd.Series) -> None:
 
     def body() -> None:
         members, edges = list(row["members"]), list(row["edges"])
-        st.caption(f"Détecté le {row['detected_at']:%d/%m/%Y à %H:%M} UTC · "
+        caption = (f"Détecté le {row['detected_at']:%d/%m/%Y à %H:%M} UTC · "
                    f"score {row['score']:.2f}")
-        st.markdown(describe(row["anomaly_type"], row["entity_id"], members, edges))
-        # EPIC-06 Mermaid subgraph, natural size, centred.
+        text = describe(row["anomaly_type"], row["entity_id"], members, edges)
+        # One frame for the whole case, shown once the EPIC-06 Mermaid
+        # subgraph is drawn: no text appears before the diagram.
         with st.container(key="anomaly_subgraph"):
-            components.html(mermaid_page(mermaid_code(row)), height=SUBGRAPH_HEIGHT)
-        st.html(legend())
+            components.html(mermaid_page(mermaid_code(row), caption, text, legend()),
+                            height=SUBGRAPH_HEIGHT)
 
     st.dialog(f"{type_label(row['anomaly_type'])} · {row['entity_id']}", width="large",
               on_dismiss=close_case)(body)()

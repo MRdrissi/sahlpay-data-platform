@@ -261,15 +261,18 @@ def apply_theme() -> None:
          no fullscreen button (the dialog is already large). */
       [data-testid="stDialog"] {{ align-items:center !important; }}
       [data-testid="stDialog"]:has(.st-key-anomaly_subgraph) > div {{ width:80vw !important; max-width:80vw !important;
-                                       height:78vh; }}
+                                       height:90vh; max-height:90vh; }}
       [data-testid="stDialog"]:has(.st-key-anomaly_subgraph) [role="dialog"] {{ width:100%; height:100%; flex-direction:column; }}
       [data-testid="stDialog"] [data-testid="stLayoutWrapper"]:has(.st-key-anomaly_subgraph) {{
           flex:1; }}
       [data-testid="stDialog"]:has(.st-key-anomaly_subgraph) [role="dialog"] > div:last-child {{ flex:1; display:flex;
-                                       flex-direction:column; overflow:auto; }}
+                                       flex-direction:column; overflow:hidden; min-height:0; }}
       [data-testid="stDialog"]:has(.st-key-anomaly_subgraph) [role="dialog"] > div:last-child > [data-testid="stVerticalBlock"] {{
           flex:1; }}
-      .st-key-anomaly_subgraph {{ flex:1; justify-content:center; }}
+      .st-key-anomaly_subgraph {{ flex:1; min-height:0; }}
+      /* The case frame fills the dialog below its title: no inner scrolling. */
+      .st-key-anomaly_subgraph [data-testid="stElementContainer"],
+      .st-key-anomaly_subgraph iframe {{ flex:1; height:100% !important; min-height:0; }}
       [data-testid="stDialog"] [data-testid="stElementToolbar"] {{ display:none !important; }}
       .sp-count-label {{ flex:1; }}
       .sp-count-value {{ font-size:1.5rem; font-weight:700; line-height:1; }}
